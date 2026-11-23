@@ -4,6 +4,7 @@ import api from '../lib/api'
 import KpiCard from '../components/KpiCard.vue'
 import Icon from '../components/Icon.vue'
 import SalesTrendChart from '../components/SalesTrendChart.vue'
+import CategoryDonutChart from '../components/CategoryDonutChart.vue'
 
 const data = ref(null)
 const loading = ref(true)
@@ -152,18 +153,26 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div class="grid gap-5 xl:grid-cols-5">
-      <!-- Sales trend -->
-      <section class="card p-5 xl:col-span-3">
-        <div class="mb-1 flex items-baseline justify-between">
-          <h2 class="font-semibold">Sales</h2>
-          <span class="text-xs text-slate-400">Last 7 days</span>
-        </div>
-        <SalesTrendChart :points="data.sales_trend" />
+    <!-- Sales trend (full width) -->
+    <section class="card p-5">
+      <div class="mb-1 flex items-baseline justify-between">
+        <h2 class="font-semibold">Sales</h2>
+        <span class="text-xs text-slate-400">Last 7 days</span>
+      </div>
+      <SalesTrendChart :points="data.sales_trend" />
+    </section>
+
+    <div class="grid gap-5 lg:grid-cols-2">
+      <!-- Inventory distribution by category -->
+      <section class="card p-5">
+        <h2 class="mb-4 flex items-center gap-2 font-semibold">
+          <span class="text-slate-400"><Icon name="tag" :size="18" /></span> Inventory by category
+        </h2>
+        <CategoryDonutChart :data="data.products_by_category" />
       </section>
 
       <!-- Top selling: ranked magnitude bars -->
-      <section class="card p-5 xl:col-span-2">
+      <section class="card p-5">
         <h2 class="mb-4 flex items-center gap-2 font-semibold">
           <span class="text-slate-400"><Icon name="trophy" :size="18" /></span> Top selling products
         </h2>
