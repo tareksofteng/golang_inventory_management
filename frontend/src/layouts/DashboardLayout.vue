@@ -208,11 +208,13 @@ onMounted(() => {
       <!-- User footer -->
       <div class="border-t border-slate-200 p-3 dark:border-slate-700/60">
         <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 dark:bg-slate-700/40">
-          <span class="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-700 text-sm font-bold text-white">{{ initial }}</span>
-          <div class="min-w-0 flex-1 leading-tight">
-            <div class="truncate text-sm font-semibold">{{ auth.user?.name }}</div>
-            <div class="truncate text-xs capitalize text-slate-400">{{ auth.user?.role?.replace('_', ' ') }}</div>
-          </div>
+          <RouterLink to="/account" class="flex min-w-0 flex-1 items-center gap-3" title="My account">
+            <span class="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-700 text-sm font-bold text-white">{{ initial }}</span>
+            <div class="min-w-0 flex-1 leading-tight">
+              <div class="truncate text-sm font-semibold">{{ auth.user?.name }}</div>
+              <div class="truncate text-xs capitalize text-slate-400">{{ auth.user?.role?.replace('_', ' ') }}</div>
+            </div>
+          </RouterLink>
           <button class="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" title="Logout" @click="logout">
             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
           </button>
