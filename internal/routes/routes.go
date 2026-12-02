@@ -50,6 +50,7 @@ func Register(router *gin.Engine, c Controllers, tm *auth.TokenManager) {
 	protected.Use(middleware.Auth(tm))
 
 	protected.GET("/auth/me", c.Auth.Me)
+	protected.PUT("/auth/me/password", c.Auth.ChangeMyPassword)
 	protected.POST("/uploads", middleware.RequirePermission(rbac.PermProductManage), c.Upload.Upload)
 
 	// Dashboard is visible to every authenticated user (no extra permission).

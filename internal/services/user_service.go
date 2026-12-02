@@ -15,6 +15,7 @@ var (
 	ErrUserNotFound   = errors.New("user not found")
 	ErrUserEmailTaken = errors.New("email already exists")
 	ErrInvalidRole    = errors.New("invalid role")
+	ErrWrongPassword  = errors.New("current password is incorrect")
 )
 
 var ErrInvalidPermission = errors.New("invalid permission")
@@ -25,6 +26,7 @@ type UserService interface {
 	Get(id uint) (*models.User, error)
 	Update(id uint, name, email, role string, isActive bool, permissions []string) (*models.User, error)
 	ChangePassword(id uint, newPassword string) error
+	ChangeOwnPassword(id uint, currentPassword, newPassword string) error
 	Disable(id uint) error
 }
 
@@ -139,6 +141,26 @@ func (s *userService) Update(id uint, name, email, role string, isActive bool, p
 		_ = s.refreshRepo.DeleteByUserID(id)
 	}
 	return existing, nil
+}
+
+// ChangeOwnPassword lets a signed-in user change their own password. Unlike the
+// admin reset, it first verifies the current password so a hijacked session
+// cannot silently lock the real owner out.
+func (s *userService) ChangeOwnPassword(id uint, currentPassword, newPassword string) error {
+	existing, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	if !auth.CheckPassword(existing.Password, currentPassword) {
+		return ErrWrongPassword
+	}
+
+	hash, err := auth.HashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	existing.Password = hash
+	return s.repo.Update(existing)
 }
 
 func (s *userService) ChangePassword(id uint, newPassword string) error {

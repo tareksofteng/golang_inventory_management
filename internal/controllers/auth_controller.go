@@ -26,6 +26,11 @@ type LogoutRequest struct {
 	RefreshToken string `json:"refresh_token" binding:"required"`
 }
 
+type ChangeMyPasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required,min=6"`
+}
+
 type AuthController struct {
 	authService services.AuthService
 	userService services.UserService
@@ -146,4 +151,35 @@ func (ctrl *AuthController) Me(c *gin.Context) {
 		"user":        user,
 		"permissions": rbac.EffectivePermissions(user.Role, user.Permissions),
 	})
+}
+
+// ChangeMyPassword godoc
+// @Summary  Change the signed-in user's own password
+// @Tags     Auth
+// @Accept   json
+// @Produce  json
+// @Security BearerAuth
+// @Param    body  body      ChangeMyPasswordRequest  true  "Current and new password"
+// @Success  200   {object}  map[string]interface{}
+// @Router   /auth/me/password [put]
+func (ctrl *AuthController) ChangeMyPassword(c *gin.Context) {
+	var req ChangeMyPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Validation failed", response.ValidationErrors(err))
+		return
+	}
+
+	err := ctrl.userService.ChangeOwnPassword(middleware.UserID(c), req.CurrentPassword, req.NewPassword)
+	if err != nil {
+		switch {
+		case errors.Is(err, services.ErrWrongPassword):
+			response.BadRequest(c, "Current password is incorrect", nil)
+		case errors.Is(err, services.ErrUserNotFound):
+			response.NotFound(c, "User not found")
+		default:
+			response.InternalError(c, "Could not change password")
+		}
+		return
+	}
+	response.Success(c, "Password changed", nil)
 }
