@@ -12,6 +12,7 @@ const REPORTS = {
   sales: { label: 'Sales Report', endpoint: '/reports/sales', ranged: true },
   purchases: { label: 'Purchase Report', endpoint: '/reports/purchases', ranged: true },
   'product-profit': { label: 'Product Profit Report', endpoint: '/reports/product-profit', ranged: true },
+  tax: { label: 'VAT Summary', endpoint: '/reports/tax', ranged: true },
   'receivable-aging': { label: 'Receivables Aging', endpoint: '/reports/receivable-aging', ranged: false },
   'customer-due': { label: 'Customer Due Report', endpoint: '/reports/customer-due', ranged: false },
   'supplier-due': { label: 'Supplier Due Report', endpoint: '/reports/supplier-due', ranged: false },
@@ -71,6 +72,18 @@ function buildCsv() {
     return {
       headers: ['Product', 'Units Sold', 'Revenue', 'COGS', 'Profit', 'Margin %'],
       rows: d.items.map((r) => [r.name, r.quantity_sold, r.revenue, r.cogs, r.profit, r.margin.toFixed(1)]),
+    }
+  }
+  if (type.value === 'tax') {
+    return {
+      headers: ['Metric', 'Amount'],
+      rows: [
+        ['Net sales', d.net_sales],
+        ['Output tax (VAT collected)', d.output_tax],
+        ['Net purchases', d.net_purchases],
+        ['Input tax (VAT paid)', d.input_tax],
+        ['VAT payable', d.vat_payable],
+      ],
     }
   }
   if (type.value === 'receivable-aging') {
@@ -153,7 +166,7 @@ onMounted(async () => {
 
     <div v-else-if="data" class="space-y-4">
       <!-- Summary for sales / purchase reports -->
-      <div v-if="active.ranged && type !== 'product-profit'" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div v-if="active.ranged && type !== 'product-profit' && type !== 'tax'" class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div class="card p-4"><div class="text-sm text-slate-500">Invoices</div><div class="text-xl font-bold">{{ data.summary.count }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">Total</div><div class="text-xl font-bold">{{ money(data.summary.total) }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">Paid</div><div class="text-xl font-bold text-emerald-600">{{ money(data.summary.paid) }}</div></div>
@@ -175,6 +188,32 @@ onMounted(async () => {
         <div class="card p-4"><div class="text-sm text-slate-500">90+ days</div><div class="text-xl font-bold text-red-600">{{ money(data.totals.days_90) }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">Total due</div><div class="text-xl font-bold">{{ money(data.totals.total) }}</div></div>
       </div>
+
+      <!-- VAT summary -->
+      <template v-if="type === 'tax'">
+        <div class="grid grid-cols-2 gap-4 lg:grid-cols-3">
+          <div class="card p-4"><div class="text-sm text-slate-500">Output tax (sales VAT)</div><div class="text-xl font-bold text-emerald-600">{{ money(data.output_tax) }}</div></div>
+          <div class="card p-4"><div class="text-sm text-slate-500">Input tax (purchase VAT)</div><div class="text-xl font-bold text-blue-600">{{ money(data.input_tax) }}</div></div>
+          <div class="card p-4" :class="data.vat_payable >= 0 ? '' : 'bg-emerald-50 dark:bg-emerald-500/10'">
+            <div class="text-sm text-slate-500">{{ data.vat_payable >= 0 ? 'VAT payable' : 'VAT refundable' }}</div>
+            <div class="text-xl font-bold" :class="data.vat_payable >= 0 ? 'text-slate-800 dark:text-slate-100' : 'text-emerald-600'">{{ money(Math.abs(data.vat_payable)) }}</div>
+          </div>
+        </div>
+        <div class="card overflow-hidden">
+          <table class="w-full text-left text-sm">
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              <tr><td class="px-4 py-3 text-slate-500">Net sales (excl. VAT)</td><td class="px-4 py-3 text-right font-medium">{{ money(data.net_sales) }}</td></tr>
+              <tr><td class="px-4 py-3 text-slate-500">Output tax collected on sales</td><td class="px-4 py-3 text-right font-medium text-emerald-600">{{ money(data.output_tax) }}</td></tr>
+              <tr><td class="px-4 py-3 text-slate-500">Net purchases (excl. VAT)</td><td class="px-4 py-3 text-right font-medium">{{ money(data.net_purchases) }}</td></tr>
+              <tr><td class="px-4 py-3 text-slate-500">Input tax paid on purchases</td><td class="px-4 py-3 text-right font-medium text-blue-600">{{ money(data.input_tax) }}</td></tr>
+              <tr class="border-t-2 border-slate-300 bg-slate-50 font-bold dark:border-slate-600 dark:bg-slate-700/40">
+                <td class="px-4 py-3">{{ data.vat_payable >= 0 ? 'VAT payable to tax office' : 'VAT refund due' }}</td>
+                <td class="px-4 py-3 text-right">{{ money(Math.abs(data.vat_payable)) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
 
       <!-- Due / stock totals -->
       <div v-if="type === 'customer-due' || type === 'supplier-due'" class="card p-4">
