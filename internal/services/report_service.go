@@ -83,6 +83,18 @@ type AgingReport struct {
 	Totals AgingRow   `json:"totals"`
 }
 
+// TaxReport is a VAT summary for a period: output tax collected on sales minus
+// input tax paid on purchases gives the VAT payable to the tax office.
+type TaxReport struct {
+	From         string  `json:"from"`
+	To           string  `json:"to"`
+	NetSales     float64 `json:"net_sales"`     // sales subtotal after discount, before tax
+	OutputTax    float64 `json:"output_tax"`    // VAT charged to customers
+	NetPurchases float64 `json:"net_purchases"` // purchase subtotal after discount, before tax
+	InputTax     float64 `json:"input_tax"`     // VAT paid to suppliers
+	VatPayable   float64 `json:"vat_payable"`   // output tax - input tax
+}
+
 type ReportService interface {
 	Sales(from, to time.Time) (*SalesReport, error)
 	Purchases(from, to time.Time) (*PurchaseReport, error)
@@ -91,6 +103,7 @@ type ReportService interface {
 	Stock(categoryID uint) (*StockReport, error)
 	ProductProfit(from, to time.Time) (*ProductProfitReport, error)
 	ReceivableAging(asOf time.Time) (*AgingReport, error)
+	TaxSummary(from, to time.Time) (*TaxReport, error)
 }
 
 type reportService struct {
@@ -184,6 +197,33 @@ func (s *reportService) ReceivableAging(asOf time.Time) (*AgingReport, error) {
 	for _, id := range order {
 		report.Rows = append(report.Rows, *byCustomer[id])
 	}
+	return report, nil
+}
+
+// TaxSummary totals the VAT charged on sales and paid on purchases in a period.
+func (s *reportService) TaxSummary(from, to time.Time) (*TaxReport, error) {
+	sales, err := s.repo.SalesBetween(from, to)
+	if err != nil {
+		return nil, err
+	}
+	purchases, err := s.repo.PurchasesBetween(from, to)
+	if err != nil {
+		return nil, err
+	}
+
+	report := &TaxReport{
+		From: from.Format(dateLayout),
+		To:   to.AddDate(0, 0, -1).Format(dateLayout),
+	}
+	for _, sale := range sales {
+		report.NetSales += sale.Subtotal - sale.Discount
+		report.OutputTax += sale.TaxAmount
+	}
+	for _, purchase := range purchases {
+		report.NetPurchases += purchase.Subtotal - purchase.Discount
+		report.InputTax += purchase.TaxAmount
+	}
+	report.VatPayable = report.OutputTax - report.InputTax
 	return report, nil
 }
 

@@ -12,8 +12,9 @@ import (
 // are unreachable in a given test (and would panic via the embedded nil).
 type stubReportRepo struct {
 	repositories.ReportRepository
-	rows  []repositories.ProductProfitRow
-	sales []models.Sale
+	rows      []repositories.ProductProfitRow
+	sales     []models.Sale
+	purchases []models.Purchase
 }
 
 func (s stubReportRepo) ProductProfit(_, _ time.Time) ([]repositories.ProductProfitRow, error) {
@@ -22,6 +23,14 @@ func (s stubReportRepo) ProductProfit(_, _ time.Time) ([]repositories.ProductPro
 
 func (s stubReportRepo) UnpaidSales() ([]models.Sale, error) {
 	return s.sales, nil
+}
+
+func (s stubReportRepo) SalesBetween(_, _ time.Time) ([]models.Sale, error) {
+	return s.sales, nil
+}
+
+func (s stubReportRepo) PurchasesBetween(_, _ time.Time) ([]models.Purchase, error) {
+	return s.purchases, nil
 }
 
 // The report service turns raw revenue/COGS rows into per-product profit and

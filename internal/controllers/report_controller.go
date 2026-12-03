@@ -60,6 +60,25 @@ func (ctrl *ReportController) Sales(c *gin.Context) {
 	response.Success(c, "Sales report", report)
 }
 
+// TaxSummary godoc
+// @Summary  VAT summary for a date range (output tax, input tax, VAT payable)
+// @Tags     Reports
+// @Produce  json
+// @Security BearerAuth
+// @Param    from  query  string  false  "From date (YYYY-MM-DD)"
+// @Param    to    query  string  false  "To date (YYYY-MM-DD)"
+// @Success  200   {object}  map[string]interface{}
+// @Router   /reports/tax [get]
+func (ctrl *ReportController) TaxSummary(c *gin.Context) {
+	from, to := parseDateRange(c)
+	report, err := ctrl.service.TaxSummary(from, to)
+	if err != nil {
+		response.InternalError(c, "Failed to build tax summary")
+		return
+	}
+	response.Success(c, "Tax summary", report)
+}
+
 // ReceivableAging godoc
 // @Summary  Receivables aging report (outstanding customer balances by age)
 // @Tags     Reports
