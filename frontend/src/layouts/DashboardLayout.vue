@@ -66,6 +66,7 @@ const groups = [
       { name: 'Product Profit', to: '/reports/product-profit', icon: 'trending', perm: 'report.access' },
       { name: 'VAT Summary', to: '/reports/tax', icon: 'receipt', perm: 'report.access' },
       { name: 'Receivables Aging', to: '/reports/receivable-aging', icon: 'inbound', perm: 'report.access' },
+      { name: 'Payables Aging', to: '/reports/payable-aging', icon: 'outbound', perm: 'report.access' },
       { name: 'Customer Due', to: '/reports/customer-due', icon: 'user', perm: 'report.access' },
       { name: 'Supplier Due', to: '/reports/supplier-due', icon: 'truck', perm: 'report.access' },
       { name: 'Current Stock', to: '/reports/stock', icon: 'cube', perm: 'report.access' },

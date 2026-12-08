@@ -14,12 +14,18 @@ const REPORTS = {
   'product-profit': { label: 'Product Profit Report', endpoint: '/reports/product-profit', ranged: true },
   tax: { label: 'VAT Summary', endpoint: '/reports/tax', ranged: true },
   'receivable-aging': { label: 'Receivables Aging', endpoint: '/reports/receivable-aging', ranged: false },
+  'payable-aging': { label: 'Payables Aging', endpoint: '/reports/payable-aging', ranged: false },
   'customer-due': { label: 'Customer Due Report', endpoint: '/reports/customer-due', ranged: false },
   'supplier-due': { label: 'Supplier Due Report', endpoint: '/reports/supplier-due', ranged: false },
   stock: { label: 'Current Stock Report', endpoint: '/reports/stock', ranged: false },
 }
 const type = computed(() => (REPORTS[route.params.type] ? route.params.type : 'sales'))
 const active = computed(() => REPORTS[type.value])
+
+// Receivables and payables aging share one layout; only the party and labels differ.
+const isAging = computed(() => type.value === 'receivable-aging' || type.value === 'payable-aging')
+const agingParty = computed(() => (type.value === 'payable-aging' ? 'Supplier' : 'Customer'))
+const agingTotalLabel = computed(() => (type.value === 'payable-aging' ? 'Total payable' : 'Total due'))
 
 const data = ref(null)
 const loading = ref(false)
@@ -86,9 +92,9 @@ function buildCsv() {
       ],
     }
   }
-  if (type.value === 'receivable-aging') {
+  if (isAging.value) {
     return {
-      headers: ['Customer', 'Current', '31-60 days', '61-90 days', '90+ days', 'Total'],
+      headers: [agingParty.value, 'Current', '31-60 days', '61-90 days', '90+ days', 'Total'],
       rows: d.rows.map((r) => [r.customer || '—', r.current, r.days_30, r.days_60, r.days_90, r.total]),
     }
   }
@@ -180,13 +186,13 @@ onMounted(async () => {
         <div class="card p-4"><div class="text-sm text-slate-500">Gross profit</div><div class="text-xl font-bold" :class="data.summary.profit < 0 ? 'text-red-600' : 'text-emerald-600'">{{ money(data.summary.profit) }}</div></div>
       </div>
 
-      <!-- Receivables aging: bucket totals -->
-      <div v-if="type === 'receivable-aging'" class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <!-- Aging (receivables / payables): bucket totals -->
+      <div v-if="isAging" class="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <div class="card p-4"><div class="text-sm text-slate-500">Current</div><div class="text-xl font-bold text-emerald-600">{{ money(data.totals.current) }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">31–60 days</div><div class="text-xl font-bold text-amber-600">{{ money(data.totals.days_30) }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">61–90 days</div><div class="text-xl font-bold text-orange-600">{{ money(data.totals.days_60) }}</div></div>
         <div class="card p-4"><div class="text-sm text-slate-500">90+ days</div><div class="text-xl font-bold text-red-600">{{ money(data.totals.days_90) }}</div></div>
-        <div class="card p-4"><div class="text-sm text-slate-500">Total due</div><div class="text-xl font-bold">{{ money(data.totals.total) }}</div></div>
+        <div class="card p-4"><div class="text-sm text-slate-500">{{ agingTotalLabel }}</div><div class="text-xl font-bold">{{ money(data.totals.total) }}</div></div>
       </div>
 
       <!-- VAT summary -->
@@ -276,13 +282,13 @@ onMounted(async () => {
             </tbody>
           </table>
 
-          <!-- Receivables aging -->
-          <table v-else-if="type === 'receivable-aging'" class="w-full text-left text-sm">
+          <!-- Aging: receivables / payables -->
+          <table v-else-if="isAging" class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-700/40">
-              <tr><th class="px-4 py-3">Customer</th><th class="px-4 py-3 text-right">Current</th><th class="px-4 py-3 text-right">31–60</th><th class="px-4 py-3 text-right">61–90</th><th class="px-4 py-3 text-right">90+</th><th class="px-4 py-3 text-right">Total</th></tr>
+              <tr><th class="px-4 py-3">{{ agingParty }}</th><th class="px-4 py-3 text-right">Current</th><th class="px-4 py-3 text-right">31–60</th><th class="px-4 py-3 text-right">61–90</th><th class="px-4 py-3 text-right">90+</th><th class="px-4 py-3 text-right">Total</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-              <tr v-if="!data.rows.length"><td colspan="6" class="px-4 py-8 text-center text-slate-400">No outstanding receivables 🎉</td></tr>
+              <tr v-if="!data.rows.length"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Nothing outstanding 🎉</td></tr>
               <tr v-for="r in data.rows" :key="r.customer_id">
                 <td class="px-4 py-3 font-medium">{{ r.customer || '—' }}</td>
                 <td class="px-4 py-3 text-right">{{ r.current ? money(r.current) : '' }}</td>
