@@ -28,6 +28,7 @@ type ReportRepository interface {
 	StockReport(categoryID uint) ([]models.Product, error)
 	ProductProfit(from, to time.Time) ([]ProductProfitRow, error)
 	UnpaidSales() ([]models.Sale, error)
+	UnpaidPurchases() ([]models.Purchase, error)
 }
 
 type reportRepository struct {
@@ -85,6 +86,14 @@ func (r *reportRepository) UnpaidSales() ([]models.Sale, error) {
 	var sales []models.Sale
 	err := r.db.Preload("Customer").Where("due > 0").Order("created_at ASC").Find(&sales).Error
 	return sales, err
+}
+
+// UnpaidPurchases returns every purchase with an outstanding balance, oldest
+// first, with the supplier preloaded — the basis for a payables aging report.
+func (r *reportRepository) UnpaidPurchases() ([]models.Purchase, error) {
+	var purchases []models.Purchase
+	err := r.db.Preload("Supplier").Where("due > 0").Order("created_at ASC").Find(&purchases).Error
+	return purchases, err
 }
 
 // CustomersWithDue lists customers who owe money, biggest first.

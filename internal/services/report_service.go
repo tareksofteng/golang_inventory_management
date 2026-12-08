@@ -103,6 +103,7 @@ type ReportService interface {
 	Stock(categoryID uint) (*StockReport, error)
 	ProductProfit(from, to time.Time) (*ProductProfitReport, error)
 	ReceivableAging(asOf time.Time) (*AgingReport, error)
+	PayableAging(asOf time.Time) (*AgingReport, error)
 	TaxSummary(from, to time.Time) (*TaxReport, error)
 }
 
@@ -224,6 +225,45 @@ func (s *reportService) TaxSummary(from, to time.Time) (*TaxReport, error) {
 		report.InputTax += purchase.TaxAmount
 	}
 	report.VatPayable = report.OutputTax - report.InputTax
+	return report, nil
+}
+
+// PayableAging builds a per-supplier aging of all outstanding purchases as of
+// the given date — the mirror of ReceivableAging on the buying side.
+func (s *reportService) PayableAging(asOf time.Time) (*AgingReport, error) {
+	purchases, err := s.repo.UnpaidPurchases()
+	if err != nil {
+		return nil, err
+	}
+
+	bySupplier := make(map[uint]*AgingRow)
+	order := make([]uint, 0)
+	report := &AgingReport{AsOf: asOf.Format(dateLayout)}
+
+	for _, purchase := range purchases {
+		days := int(asOf.Sub(purchase.CreatedAt).Hours() / 24)
+		if days < 0 {
+			days = 0
+		}
+		bucket := agingBucket(days)
+
+		row, ok := bySupplier[purchase.SupplierID]
+		if !ok {
+			name := ""
+			if purchase.Supplier != nil {
+				name = purchase.Supplier.Name
+			}
+			row = &AgingRow{CustomerID: purchase.SupplierID, Customer: name}
+			bySupplier[purchase.SupplierID] = row
+			order = append(order, purchase.SupplierID)
+		}
+		row.add(bucket, purchase.Due)
+		report.Totals.add(bucket, purchase.Due)
+	}
+
+	for _, id := range order {
+		report.Rows = append(report.Rows, *bySupplier[id])
+	}
 	return report, nil
 }
 

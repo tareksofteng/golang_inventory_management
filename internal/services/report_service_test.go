@@ -25,6 +25,10 @@ func (s stubReportRepo) UnpaidSales() ([]models.Sale, error) {
 	return s.sales, nil
 }
 
+func (s stubReportRepo) UnpaidPurchases() ([]models.Purchase, error) {
+	return s.purchases, nil
+}
+
 func (s stubReportRepo) SalesBetween(_, _ time.Time) ([]models.Sale, error) {
 	return s.sales, nil
 }

@@ -153,6 +153,7 @@ func registerReportRoutes(rg *gin.RouterGroup, ctrl *controllers.ReportControlle
 		g.GET("/product-profit", ctrl.ProductProfit)
 		g.GET("/tax", ctrl.TaxSummary)
 		g.GET("/receivable-aging", ctrl.ReceivableAging)
+		g.GET("/payable-aging", ctrl.PayableAging)
 		g.GET("/customer-due", ctrl.CustomerDue)
 		g.GET("/supplier-due", ctrl.SupplierDue)
 		g.GET("/stock", ctrl.Stock)

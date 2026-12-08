@@ -60,6 +60,30 @@ func (ctrl *ReportController) Sales(c *gin.Context) {
 	response.Success(c, "Sales report", report)
 }
 
+// PayableAging godoc
+// @Summary  Payables aging report (outstanding supplier balances by age)
+// @Tags     Reports
+// @Produce  json
+// @Security BearerAuth
+// @Param    as_of  query  string  false  "As-of date (YYYY-MM-DD), defaults to today"
+// @Success  200    {object}  map[string]interface{}
+// @Router   /reports/payable-aging [get]
+func (ctrl *ReportController) PayableAging(c *gin.Context) {
+	asOf := time.Now()
+	if v := c.Query("as_of"); v != "" {
+		if t, err := time.ParseInLocation("2006-01-02", v, time.Now().Location()); err == nil {
+			asOf = t.Add(24*time.Hour - time.Second)
+		}
+	}
+
+	report, err := ctrl.service.PayableAging(asOf)
+	if err != nil {
+		response.InternalError(c, "Failed to build payables aging")
+		return
+	}
+	response.Success(c, "Payables aging", report)
+}
+
 // TaxSummary godoc
 // @Summary  VAT summary for a date range (output tax, input tax, VAT payable)
 // @Tags     Reports
