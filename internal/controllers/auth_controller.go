@@ -3,6 +3,7 @@ package controllers
 import (
 	"errors"
 	"net/http"
+	"strconv"
 
 	"inventory-api/internal/middleware"
 	"inventory-api/internal/rbac"
@@ -34,10 +35,11 @@ type ChangeMyPasswordRequest struct {
 type AuthController struct {
 	authService services.AuthService
 	userService services.UserService
+	limiter     *auth.LoginLimiter
 }
 
-func NewAuthController(authService services.AuthService, userService services.UserService) *AuthController {
-	return &AuthController{authService: authService, userService: userService}
+func NewAuthController(authService services.AuthService, userService services.UserService, limiter *auth.LoginLimiter) *AuthController {
+	return &AuthController{authService: authService, userService: userService, limiter: limiter}
 }
 
 // Login godoc
@@ -56,10 +58,23 @@ func (ctrl *AuthController) Login(c *gin.Context) {
 		return
 	}
 
+	// Throttle brute-force attempts per client IP before touching credentials.
+	ip := c.ClientIP()
+	if ctrl.limiter != nil {
+		if ok, retry := ctrl.limiter.Allowed(ip); !ok {
+			c.Header("Retry-After", strconv.Itoa(int(retry.Seconds())+1))
+			response.Error(c, http.StatusTooManyRequests, "Too many failed attempts. Please try again later.", nil)
+			return
+		}
+	}
+
 	user, access, refresh, err := ctrl.authService.Login(req.Email, req.Password)
 	if err != nil {
 		switch {
 		case errors.Is(err, services.ErrInvalidCredentials):
+			if ctrl.limiter != nil {
+				ctrl.limiter.Fail(ip)
+			}
 			response.Error(c, http.StatusUnauthorized, "Invalid email or password", nil)
 		case errors.Is(err, services.ErrUserDisabled):
 			response.Error(c, http.StatusForbidden, "Your account is disabled", nil)
@@ -67,6 +82,10 @@ func (ctrl *AuthController) Login(c *gin.Context) {
 			response.InternalError(c, "Login failed")
 		}
 		return
+	}
+
+	if ctrl.limiter != nil {
+		ctrl.limiter.Reset(ip) // clear the counter on a successful login
 	}
 
 	response.Success(c, "Login successful", gin.H{

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"time"
 
 	"inventory-api/config"
 	_ "inventory-api/docs" // generated swagger docs
@@ -109,7 +110,9 @@ func main() {
 	refreshRepo := repositories.NewRefreshTokenRepository(db)
 	userService := services.NewUserService(userRepo, refreshRepo)
 	authService := services.NewAuthService(userRepo, refreshRepo, tokenManager)
-	authController := controllers.NewAuthController(authService, userService)
+	// Lock an IP out for 15 minutes after 5 failed logins in a 15-minute window.
+	loginLimiter := auth.NewLoginLimiter(5, 15*time.Minute, 15*time.Minute)
+	authController := controllers.NewAuthController(authService, userService, loginLimiter)
 	userController := controllers.NewUserController(userService)
 
 	categoryRepo := repositories.NewCategoryRepository(db)
