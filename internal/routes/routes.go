@@ -154,6 +154,7 @@ func registerReportRoutes(rg *gin.RouterGroup, ctrl *controllers.ReportControlle
 		g.GET("/tax", ctrl.TaxSummary)
 		g.GET("/receivable-aging", ctrl.ReceivableAging)
 		g.GET("/payable-aging", ctrl.PayableAging)
+		g.GET("/reorder", ctrl.ReorderSuggestions)
 		g.GET("/customer-due", ctrl.CustomerDue)
 		g.GET("/supplier-due", ctrl.SupplierDue)
 		g.GET("/stock", ctrl.Stock)

@@ -60,6 +60,22 @@ func (ctrl *ReportController) Sales(c *gin.Context) {
 	response.Success(c, "Sales report", report)
 }
 
+// ReorderSuggestions godoc
+// @Summary  Purchasing suggestions for products at or below their reorder level
+// @Tags     Reports
+// @Produce  json
+// @Security BearerAuth
+// @Success  200  {object}  map[string]interface{}
+// @Router   /reports/reorder [get]
+func (ctrl *ReportController) ReorderSuggestions(c *gin.Context) {
+	report, err := ctrl.service.ReorderSuggestions()
+	if err != nil {
+		response.InternalError(c, "Failed to build reorder suggestions")
+		return
+	}
+	response.Success(c, "Reorder suggestions", report)
+}
+
 // PayableAging godoc
 // @Summary  Payables aging report (outstanding supplier balances by age)
 // @Tags     Reports

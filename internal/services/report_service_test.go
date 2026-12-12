@@ -12,9 +12,14 @@ import (
 // are unreachable in a given test (and would panic via the embedded nil).
 type stubReportRepo struct {
 	repositories.ReportRepository
-	rows      []repositories.ProductProfitRow
-	sales     []models.Sale
-	purchases []models.Purchase
+	rows       []repositories.ProductProfitRow
+	sales      []models.Sale
+	purchases  []models.Purchase
+	candidates []models.Product
+}
+
+func (s stubReportRepo) ReorderCandidates() ([]models.Product, error) {
+	return s.candidates, nil
 }
 
 func (s stubReportRepo) ProductProfit(_, _ time.Time) ([]repositories.ProductProfitRow, error) {

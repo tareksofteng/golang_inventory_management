@@ -70,6 +70,7 @@ const groups = [
       { name: 'Customer Due', to: '/reports/customer-due', icon: 'user', perm: 'report.access' },
       { name: 'Supplier Due', to: '/reports/supplier-due', icon: 'truck', perm: 'report.access' },
       { name: 'Current Stock', to: '/reports/stock', icon: 'cube', perm: 'report.access' },
+      { name: 'Reorder Suggestions', to: '/reports/reorder', icon: 'bag', perm: 'report.access' },
     ],
   },
   {

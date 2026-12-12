@@ -29,6 +29,7 @@ type ReportRepository interface {
 	ProductProfit(from, to time.Time) ([]ProductProfitRow, error)
 	UnpaidSales() ([]models.Sale, error)
 	UnpaidPurchases() ([]models.Purchase, error)
+	ReorderCandidates() ([]models.Product, error)
 }
 
 type reportRepository struct {
@@ -94,6 +95,17 @@ func (r *reportRepository) UnpaidPurchases() ([]models.Purchase, error) {
 	var purchases []models.Purchase
 	err := r.db.Preload("Supplier").Where("due > 0").Order("created_at ASC").Find(&purchases).Error
 	return purchases, err
+}
+
+// ReorderCandidates lists active products at or below their reorder level, with
+// their supplier preloaded and the most depleted first.
+func (r *reportRepository) ReorderCandidates() ([]models.Product, error) {
+	var products []models.Product
+	err := r.db.Preload("Supplier").
+		Where("is_active = ? AND quantity <= reorder_level", true).
+		Order("quantity ASC").
+		Find(&products).Error
+	return products, err
 }
 
 // CustomersWithDue lists customers who owe money, biggest first.

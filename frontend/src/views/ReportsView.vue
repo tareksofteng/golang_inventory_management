@@ -18,6 +18,7 @@ const REPORTS = {
   'customer-due': { label: 'Customer Due Report', endpoint: '/reports/customer-due', ranged: false },
   'supplier-due': { label: 'Supplier Due Report', endpoint: '/reports/supplier-due', ranged: false },
   stock: { label: 'Current Stock Report', endpoint: '/reports/stock', ranged: false },
+  reorder: { label: 'Reorder Suggestions', endpoint: '/reports/reorder', ranged: false },
 }
 const type = computed(() => (REPORTS[route.params.type] ? route.params.type : 'sales'))
 const active = computed(() => REPORTS[type.value])
@@ -78,6 +79,12 @@ function buildCsv() {
     return {
       headers: ['Product', 'Units Sold', 'Revenue', 'COGS', 'Profit', 'Margin %'],
       rows: d.items.map((r) => [r.name, r.quantity_sold, r.revenue, r.cogs, r.profit, r.margin.toFixed(1)]),
+    }
+  }
+  if (type.value === 'reorder') {
+    return {
+      headers: ['Product', 'SKU', 'Supplier', 'In stock', 'Reorder level', 'Suggested qty', 'Est. cost'],
+      rows: d.items.map((r) => [r.name, r.sku, r.supplier || '', r.quantity, r.reorder_level, r.suggested_qty, r.estimated_cost]),
     }
   }
   if (type.value === 'tax') {
@@ -221,6 +228,12 @@ onMounted(async () => {
         </div>
       </template>
 
+      <!-- Reorder suggestions: budget total -->
+      <div v-if="type === 'reorder'" class="card flex flex-wrap items-center justify-between gap-2 p-4">
+        <span class="text-sm text-slate-500">{{ data.items.length }} product(s) need reordering</span>
+        <span><span class="text-sm text-slate-500">Estimated purchase cost: </span><span class="text-xl font-bold text-brand-600">{{ money(data.total_estimated_cost) }}</span></span>
+      </div>
+
       <!-- Due / stock totals -->
       <div v-if="type === 'customer-due' || type === 'supplier-due'" class="card p-4">
         <span class="text-sm text-slate-500">Total Outstanding: </span>
@@ -278,6 +291,27 @@ onMounted(async () => {
                 <td class="px-4 py-3 text-right text-slate-500">{{ money(r.cogs) }}</td>
                 <td class="px-4 py-3 text-right font-semibold" :class="r.profit < 0 ? 'text-red-600' : 'text-emerald-600'">{{ money(r.profit) }}</td>
                 <td class="px-4 py-3 text-right">{{ r.margin.toFixed(1) }}%</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- Reorder suggestions -->
+          <table v-else-if="type === 'reorder'" class="w-full text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-700/40">
+              <tr><th class="px-4 py-3">Product</th><th class="px-4 py-3">Supplier</th><th class="px-4 py-3 text-right">In stock</th><th class="px-4 py-3 text-right">Reorder level</th><th class="px-4 py-3 text-right">Suggested qty</th><th class="px-4 py-3 text-right">Est. cost</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
+              <tr v-if="!data.items.length"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Everything is sufficiently stocked 🎉</td></tr>
+              <tr v-for="r in data.items" :key="r.product_id">
+                <td class="px-4 py-3">
+                  <div class="font-medium">{{ r.name }}</div>
+                  <div class="text-xs text-slate-400">{{ r.sku }}</div>
+                </td>
+                <td class="px-4 py-3">{{ r.supplier || '—' }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-red-600">{{ r.quantity }}</td>
+                <td class="px-4 py-3 text-right text-slate-400">{{ r.reorder_level }}</td>
+                <td class="px-4 py-3 text-right font-semibold text-brand-600">{{ r.suggested_qty }}</td>
+                <td class="px-4 py-3 text-right">{{ money(r.estimated_cost) }}</td>
               </tr>
             </tbody>
           </table>

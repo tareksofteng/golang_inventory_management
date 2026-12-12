@@ -95,6 +95,24 @@ type TaxReport struct {
 	VatPayable   float64 `json:"vat_payable"`   // output tax - input tax
 }
 
+// ReorderItem is one line of the purchasing suggestion: what to reorder, how
+// much, and the estimated cost at the product's last known buying price.
+type ReorderItem struct {
+	ProductID     uint    `json:"product_id"`
+	Name          string  `json:"name"`
+	SKU           string  `json:"sku"`
+	Supplier      string  `json:"supplier"`
+	Quantity      int     `json:"quantity"`
+	ReorderLevel  int     `json:"reorder_level"`
+	SuggestedQty  int     `json:"suggested_qty"`
+	EstimatedCost float64 `json:"estimated_cost"`
+}
+
+type ReorderReport struct {
+	Items              []ReorderItem `json:"items"`
+	TotalEstimatedCost float64       `json:"total_estimated_cost"`
+}
+
 type ReportService interface {
 	Sales(from, to time.Time) (*SalesReport, error)
 	Purchases(from, to time.Time) (*PurchaseReport, error)
@@ -105,6 +123,7 @@ type ReportService interface {
 	ReceivableAging(asOf time.Time) (*AgingReport, error)
 	PayableAging(asOf time.Time) (*AgingReport, error)
 	TaxSummary(from, to time.Time) (*TaxReport, error)
+	ReorderSuggestions() (*ReorderReport, error)
 }
 
 type reportService struct {
@@ -230,6 +249,44 @@ func (s *reportService) TaxSummary(from, to time.Time) (*TaxReport, error) {
 
 // PayableAging builds a per-supplier aging of all outstanding purchases as of
 // the given date — the mirror of ReceivableAging on the buying side.
+// suggestedOrderQty is a simple reorder-up-to policy: bring stock back up to
+// twice the reorder level, giving one full cycle of head-room. It never suggests
+// less than one unit for a product that has reached its reorder point.
+func suggestedOrderQty(quantity, reorderLevel int) int {
+	qty := reorderLevel*2 - quantity
+	if qty < 1 {
+		qty = 1
+	}
+	return qty
+}
+
+// ReorderSuggestions lists every product at or below its reorder level with a
+// suggested order quantity and the estimated purchase cost — a purchasing
+// worklist (Bestellvorschlag) for the buyer.
+func (s *reportService) ReorderSuggestions() (*ReorderReport, error) {
+	products, err := s.repo.ReorderCandidates()
+	if err != nil {
+		return nil, err
+	}
+
+	report := &ReorderReport{}
+	for _, p := range products {
+		qty := suggestedOrderQty(p.Quantity, p.ReorderLevel)
+		cost := float64(qty) * p.CostPrice
+		supplier := ""
+		if p.Supplier != nil {
+			supplier = p.Supplier.Name
+		}
+		report.Items = append(report.Items, ReorderItem{
+			ProductID: p.ID, Name: p.Name, SKU: p.SKU, Supplier: supplier,
+			Quantity: p.Quantity, ReorderLevel: p.ReorderLevel,
+			SuggestedQty: qty, EstimatedCost: cost,
+		})
+		report.TotalEstimatedCost += cost
+	}
+	return report, nil
+}
+
 func (s *reportService) PayableAging(asOf time.Time) (*AgingReport, error) {
 	purchases, err := s.repo.UnpaidPurchases()
 	if err != nil {
