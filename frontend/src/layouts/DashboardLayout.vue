@@ -98,6 +98,7 @@ const groups = [
     items: [
       { name: 'Users', to: '/users', icon: 'users', perm: 'user.manage' },
       { name: 'Audit Log', to: '/audit-logs', icon: 'receipt', perm: 'user.manage' },
+      { name: 'Settings', to: '/settings', icon: 'wallet', perm: 'user.manage' },
     ],
   },
 ]

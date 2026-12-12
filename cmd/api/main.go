@@ -173,6 +173,7 @@ func main() {
 	journalController := controllers.NewJournalController(journalService)
 	accountingController := controllers.NewAccountingController(services.NewAccountingService(journalRepo, accountRepo))
 	auditController := controllers.NewAuditController(auditRepo)
+	settingController := controllers.NewSettingController(services.NewSettingService(repositories.NewSettingRepository(db)))
 
 	// 8. Register all API routes.
 	routes.Register(router, routes.Controllers{
@@ -194,6 +195,7 @@ func main() {
 		Journal:    journalController,
 		Accounting: accountingController,
 		Audit:      auditController,
+		Setting:    settingController,
 	}, tokenManager)
 
 	// 9. Start the server. router.Run blocks forever (until the process is

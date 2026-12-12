@@ -38,5 +38,6 @@ func AutoMigrate(db *gorm.DB) error {
 		&JournalEntry{},
 		&JournalLine{},
 		&AuditLog{},
+		&Setting{},
 	)
 }

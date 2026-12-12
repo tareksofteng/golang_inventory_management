@@ -29,6 +29,7 @@ type Controllers struct {
 	Journal    *controllers.JournalController
 	Accounting *controllers.AccountingController
 	Audit      *controllers.AuditController
+	Setting    *controllers.SettingController
 }
 
 // Register mounts all API routes under /api/v1. Auth endpoints are public;
@@ -71,6 +72,11 @@ func Register(router *gin.Engine, c Controllers, tm *auth.TokenManager) {
 
 	// Audit trail is admin-only (same permission that guards user management).
 	protected.GET("/audit-logs", middleware.RequirePermission(rbac.PermUserManage), c.Audit.List)
+
+	// Company settings: any authenticated user may read them (invoices need them),
+	// only admins may change them.
+	protected.GET("/settings", c.Setting.Get)
+	protected.PUT("/settings", middleware.RequirePermission(rbac.PermUserManage), c.Setting.Update)
 }
 
 // registerAccountingRoutes wires the accounting module (chart of accounts,

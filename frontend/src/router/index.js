@@ -25,6 +25,7 @@ import ExpenseView from '../views/ExpenseView.vue'
 import UsersView from '../views/UsersView.vue'
 import AuditLogView from '../views/AuditLogView.vue'
 import AccountView from '../views/AccountView.vue'
+import SettingsView from '../views/SettingsView.vue'
 
 const routes = [
   { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
@@ -56,6 +57,7 @@ const routes = [
       { path: 'expense', name: 'expense', component: ExpenseView, meta: { perm: 'account.manage' } },
       { path: 'users', name: 'users', component: UsersView, meta: { perm: 'user.manage' } },
       { path: 'audit-logs', name: 'audit-logs', component: AuditLogView, meta: { perm: 'user.manage' } },
+      { path: 'settings', name: 'settings', component: SettingsView, meta: { perm: 'user.manage' } },
       { path: 'account', name: 'account', component: AccountView },
     ],
   },

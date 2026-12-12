@@ -24,10 +24,18 @@ const party = computed(() => data.value?.[cfg.value.party])
 const unitOf = (it) => it[cfg.value.unit]
 const printPage = () => window.print()
 
+// Company master data (seller details) for the invoice header.
+const company = ref({ company_name: 'Inventory MS', address: '', phone: '', tax_id: '' })
+const companyLine = computed(() => [company.value.address, company.value.phone].filter(Boolean).join(' · '))
+
 onMounted(async () => {
   try {
-    const res = await api.get(cfg.value.endpoint(props.id))
-    data.value = res.data.data
+    const [doc, settings] = await Promise.all([
+      api.get(cfg.value.endpoint(props.id)),
+      api.get('/settings').catch(() => null),
+    ])
+    data.value = doc.data.data
+    if (settings?.data?.data) company.value = settings.data.data
   } finally {
     loading.value = false
   }
@@ -48,8 +56,9 @@ onMounted(async () => {
             <div class="flex items-center gap-3">
               <span class="grid h-11 w-11 place-items-center rounded-xl bg-white/15 text-xl backdrop-blur">📦</span>
               <div>
-                <div class="text-lg font-bold leading-tight">Inventory MS</div>
-                <div class="text-xs text-white/70">Dhaka, Bangladesh · +880 1700-000000</div>
+                <div class="text-lg font-bold leading-tight">{{ company.company_name }}</div>
+                <div class="text-xs text-white/70">{{ companyLine }}</div>
+                <div v-if="company.tax_id" class="text-xs text-white/70">Tax ID: {{ company.tax_id }}</div>
               </div>
             </div>
             <div class="text-right">
