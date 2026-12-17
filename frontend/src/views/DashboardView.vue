@@ -37,10 +37,8 @@ function animateValue(target, out, duration = 900) {
   requestAnimationFrame(step)
 }
 
-const hour = new Date().getHours()
-const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 const todayLabel = new Date().toLocaleDateString('en-US', {
-  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
 })
 
 // All-time profit margin — a derived signal the API doesn't send directly.
@@ -55,10 +53,10 @@ const maxRevenue = computed(() =>
 )
 
 const counts = computed(() => [
-  { label: 'Products', value: data.value?.totals.products, icon: 'cube' },
-  { label: 'Categories', value: data.value?.totals.categories, icon: 'tag' },
-  { label: 'Suppliers', value: data.value?.totals.suppliers, icon: 'truck' },
-  { label: 'Customers', value: data.value?.totals.customers, icon: 'user' },
+  { label: 'Products', value: data.value?.totals.products, icon: 'cube', chip: 'from-emerald-500 to-green-600' },
+  { label: 'Categories', value: data.value?.totals.categories, icon: 'tag', chip: 'from-sky-500 to-blue-600' },
+  { label: 'Suppliers', value: data.value?.totals.suppliers, icon: 'truck', chip: 'from-violet-500 to-purple-600' },
+  { label: 'Customers', value: data.value?.totals.customers, icon: 'user', chip: 'from-amber-400 to-orange-500' },
 ])
 
 onMounted(async () => {
@@ -90,15 +88,17 @@ onMounted(async () => {
   </div>
 
   <div v-else-if="data" class="dash-reveal space-y-5">
-    <header class="flex flex-wrap items-end justify-between gap-2">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">{{ greeting }} 👋</h1>
-        <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Here's your business overview · {{ todayLabel }}</p>
-      </div>
-    </header>
-
     <!-- Hero: the three numbers that matter most, all-time -->
-    <section class="hero-gradient relative overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-brand-600/20 transition-shadow duration-300 hover:shadow-xl hover:shadow-brand-600/30 sm:p-7">
+    <section class="hero-gradient relative overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-emerald-700/25 transition-shadow duration-300 hover:shadow-xl hover:shadow-emerald-700/40 sm:p-7">
+      <div class="relative z-10 mb-5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-white/80">
+          <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-200" />
+          Business overview
+        </div>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur-sm ring-1 ring-white/20">
+          <Icon name="calendar" :size="13" /> {{ todayLabel }}
+        </span>
+      </div>
       <div class="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-3 sm:divide-x sm:divide-white/15">
         <div class="sm:pr-6">
           <div class="flex items-center gap-2 text-sm font-medium text-white/70">
@@ -138,18 +138,18 @@ onMounted(async () => {
 
     <!-- Today & this month at a glance -->
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-      <KpiCard compact label="Today's sales" :value="money(data.finance.today_sales)" icon="calendar" tone="slate" />
+      <KpiCard compact label="Today's sales" :value="money(data.finance.today_sales)" icon="calendar" tone="blue" />
       <KpiCard compact label="Today's profit" :value="money(data.finance.today_profit)" icon="trending" :tone="data.finance.today_profit < 0 ? 'red' : 'emerald'" />
-      <KpiCard compact label="This month's sales" :value="money(data.finance.month_sales)" icon="calendar" tone="slate" />
+      <KpiCard compact label="This month's sales" :value="money(data.finance.month_sales)" icon="calendar" tone="brand" />
       <KpiCard compact label="This month's profit" :value="money(data.finance.month_profit)" icon="trending" :tone="data.finance.month_profit < 0 ? 'red' : 'emerald'" />
     </div>
 
     <!-- Catalogue counts: least important data, least ink — one compact strip -->
     <div class="card grid grid-cols-2 divide-y divide-slate-100 sm:grid-cols-4 sm:divide-y-0 sm:divide-x dark:divide-slate-700">
       <div v-for="c in counts" :key="c.label" class="flex items-center gap-3 px-5 py-3.5">
-        <span class="text-slate-400"><Icon :name="c.icon" :size="18" /></span>
+        <span :class="c.chip" class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white shadow-sm"><Icon :name="c.icon" :size="18" /></span>
         <div>
-          <div class="text-lg font-semibold leading-tight">{{ c.value }}</div>
+          <div class="text-lg font-semibold leading-tight tabular-nums">{{ c.value }}</div>
           <div class="text-xs text-slate-500 dark:text-slate-400">{{ c.label }}</div>
         </div>
       </div>
@@ -191,7 +191,7 @@ onMounted(async () => {
             <div class="mt-1.5 flex items-center gap-2 pl-6">
               <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100/80 dark:bg-slate-700/60">
                 <div
-                  class="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-500 transition-[width] duration-700 ease-out"
+                  class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-green-400 transition-[width] duration-700 ease-out"
                   :style="{ width: (revealed ? Math.max(2, (p.revenue / maxRevenue) * 100) : 0) + '%', transitionDelay: i * 80 + 'ms' }"
                 />
               </div>
@@ -292,9 +292,9 @@ onMounted(async () => {
   animation-delay: 0.38s;
 }
 
-/* Hero: a slowly drifting multi-stop gradient keeps the band feeling alive. */
+/* Hero: a slowly drifting multi-stop green gradient keeps the band alive. */
 .hero-gradient {
-  background-image: linear-gradient(120deg, #4f46e5 0%, #4338ca 40%, #6d28d9 70%, #4f46e5 100%);
+  background-image: linear-gradient(120deg, #065f46 0%, #047857 32%, #16a34a 60%, #15803d 82%, #065f46 100%);
   background-size: 200% 200%;
   animation: heroShift 14s ease-in-out infinite;
 }

@@ -2,14 +2,14 @@
 import Icon from './Icon.vue'
 
 // Stat tile: label (sentence case) + value + optional hint. The icon rides a
-// soft tinted chip — saturated fills are reserved for small marks, not blocks.
+// vibrant gradient chip — a small saturated mark that gives each tile its colour.
 const tones = {
-  brand: 'bg-brand-50 text-brand-600 dark:bg-brand-600/15 dark:text-brand-200',
-  emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300',
-  blue: 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300',
-  amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300',
-  red: 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300',
-  slate: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300',
+  brand: 'bg-gradient-to-br from-brand-500 to-indigo-600 text-white shadow-sm shadow-brand-500/30',
+  emerald: 'bg-gradient-to-br from-emerald-500 to-green-600 text-white shadow-sm shadow-emerald-500/30',
+  blue: 'bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-blue-500/30',
+  amber: 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm shadow-amber-500/30',
+  red: 'bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-sm shadow-rose-500/30',
+  slate: 'bg-gradient-to-br from-slate-400 to-slate-600 text-white shadow-sm shadow-slate-500/20',
 }
 
 defineProps({
