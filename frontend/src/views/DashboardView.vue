@@ -98,7 +98,7 @@ onMounted(async () => {
     </header>
 
     <!-- Hero: the three numbers that matter most, all-time -->
-    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 to-indigo-700 p-6 text-white shadow-lg shadow-brand-600/20 transition-shadow duration-300 hover:shadow-xl hover:shadow-brand-600/30 sm:p-7">
+    <section class="hero-gradient relative overflow-hidden rounded-2xl p-6 text-white shadow-lg shadow-brand-600/20 transition-shadow duration-300 hover:shadow-xl hover:shadow-brand-600/30 sm:p-7">
       <div class="relative z-10 grid grid-cols-1 gap-6 sm:grid-cols-3 sm:divide-x sm:divide-white/15">
         <div class="sm:pr-6">
           <div class="flex items-center gap-2 text-sm font-medium text-white/70">
@@ -292,6 +292,21 @@ onMounted(async () => {
   animation-delay: 0.38s;
 }
 
+/* Hero: a slowly drifting multi-stop gradient keeps the band feeling alive. */
+.hero-gradient {
+  background-image: linear-gradient(120deg, #4f46e5 0%, #4338ca 40%, #6d28d9 70%, #4f46e5 100%);
+  background-size: 200% 200%;
+  animation: heroShift 14s ease-in-out infinite;
+}
+@keyframes heroShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
 /* Hero: a one-pass light sheen sweeps across on load. */
 .hero-sheen {
   background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 66%);
@@ -323,6 +338,7 @@ onMounted(async () => {
 /* Accessibility: respect users who prefer less motion. */
 @media (prefers-reduced-motion: reduce) {
   .dash-reveal > *,
+  .hero-gradient,
   .hero-sheen,
   .float-slow,
   .float-slower {
