@@ -125,6 +125,16 @@ function isActive(to) {
 }
 const groupActive = (group) => group.items.some((i) => isActive(i.to))
 
+// Current section name for the top bar — a small contextual touch.
+const pageTitle = computed(() => {
+  for (const g of groups) {
+    for (const it of g.items) {
+      if (it.to.split('?')[0] === route.path) return it.name
+    }
+  }
+  return 'Dashboard'
+})
+
 function toggleTheme() {
   isDark.value = !isDark.value
   document.documentElement.classList.toggle('dark', isDark.value)
@@ -236,7 +246,7 @@ onMounted(() => {
           <button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 lg:hidden" @click="sidebarOpen = true">
             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
           </button>
-          <div class="font-semibold text-slate-700 dark:text-slate-200">Inventory Management System</div>
+          <div class="font-semibold text-slate-700 dark:text-slate-200">{{ pageTitle }}</div>
         </div>
         <button class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" :title="isDark ? 'Light mode' : 'Dark mode'" @click="toggleTheme">
           <svg v-if="isDark" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
