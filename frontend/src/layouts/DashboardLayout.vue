@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { RouterView, RouterLink, useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
@@ -147,9 +147,29 @@ async function logout() {
 }
 
 const initial = computed(() => (auth.user?.name || '?').charAt(0).toUpperCase())
+const roleLabel = computed(() => (auth.user?.role || '').replace('_', ' '))
+const canManageSettings = computed(() => auth.can('user.manage'))
+
+// Profile dropdown (top-right)
+const profileOpen = ref(false)
+const profileRef = ref(null)
+function onDocClick(e) {
+  if (profileOpen.value && profileRef.value && !profileRef.value.contains(e.target)) {
+    profileOpen.value = false
+  }
+}
+function onEsc(e) {
+  if (e.key === 'Escape') profileOpen.value = false
+}
 
 onMounted(() => {
   if (auth.isAuthenticated) auth.fetchMe().catch(() => {})
+  document.addEventListener('click', onDocClick)
+  document.addEventListener('keydown', onEsc)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
+  document.removeEventListener('keydown', onEsc)
 })
 </script>
 
@@ -248,10 +268,68 @@ onMounted(() => {
           </button>
           <div class="font-semibold text-slate-700 dark:text-slate-200">{{ pageTitle }}</div>
         </div>
-        <button class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" :title="isDark ? 'Light mode' : 'Dark mode'" @click="toggleTheme">
-          <svg v-if="isDark" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
-          <svg v-else class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" /></svg>
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700" :title="isDark ? 'Light mode' : 'Dark mode'" @click="toggleTheme">
+            <svg v-if="isDark" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
+            <svg v-else class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" /></svg>
+          </button>
+
+          <!-- Profile dropdown -->
+          <div ref="profileRef" class="relative">
+            <button
+              class="flex items-center gap-2 rounded-xl py-1.5 pl-1.5 pr-2.5 transition hover:bg-slate-100 dark:hover:bg-slate-700"
+              :class="profileOpen ? 'bg-slate-100 dark:bg-slate-700' : ''"
+              @click="profileOpen = !profileOpen"
+            >
+              <span class="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-700 text-sm font-bold text-white shadow-sm">{{ initial }}</span>
+              <span class="hidden text-left leading-tight sm:block">
+                <span class="block max-w-[9rem] truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{{ auth.user?.name }}</span>
+                <span class="block truncate text-[11px] capitalize text-slate-400">{{ roleLabel }}</span>
+              </span>
+              <svg class="h-4 w-4 text-slate-400 transition-transform duration-200" :class="profileOpen ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7" /></svg>
+            </button>
+
+            <transition
+              enter-active-class="transition duration-150 ease-out"
+              enter-from-class="opacity-0 -translate-y-1 scale-95"
+              enter-to-class="opacity-100 translate-y-0 scale-100"
+              leave-active-class="transition duration-100 ease-in"
+              leave-from-class="opacity-100 translate-y-0 scale-100"
+              leave-to-class="opacity-0 -translate-y-1 scale-95"
+            >
+              <div
+                v-if="profileOpen"
+                class="absolute right-0 z-50 mt-2 w-60 origin-top-right overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl shadow-slate-900/10 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <!-- header -->
+                <div class="flex items-center gap-3 border-b border-slate-100 bg-gradient-to-br from-brand-50 to-indigo-50 px-4 py-3 dark:border-slate-700 dark:from-slate-700/40 dark:to-slate-700/10">
+                  <span class="grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-indigo-700 text-base font-bold text-white shadow">{{ initial }}</span>
+                  <div class="min-w-0 leading-tight">
+                    <div class="truncate text-sm font-bold text-slate-800 dark:text-white">{{ auth.user?.name }}</div>
+                    <div class="truncate text-xs text-slate-500 dark:text-slate-400">{{ auth.user?.email }}</div>
+                    <span class="mt-1 inline-block rounded-full bg-brand-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">{{ roleLabel }}</span>
+                  </div>
+                </div>
+
+                <!-- items -->
+                <div class="p-1.5">
+                  <RouterLink to="/account" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white" @click="profileOpen = false">
+                    <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>
+                    My Account
+                  </RouterLink>
+                  <RouterLink v-if="canManageSettings" to="/settings" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white" @click="profileOpen = false">
+                    <svg class="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.241.437-.613.43-.992a7.723 7.723 0 0 1 0-.255c.007-.378-.138-.75-.43-.991l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>
+                    Company Settings
+                  </RouterLink>
+                  <button class="mt-1 flex w-full items-center gap-3 rounded-lg border-t border-slate-100 px-3 py-2 pt-2.5 text-sm font-medium text-red-600 transition hover:bg-red-50 dark:border-slate-700 dark:text-red-400 dark:hover:bg-red-500/10" @click="logout">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            </transition>
+          </div>
+        </div>
       </header>
 
       <main class="flex-1 p-4 lg:p-8">
