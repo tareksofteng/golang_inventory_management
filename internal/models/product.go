@@ -14,7 +14,7 @@ package models
 type Product struct {
 	BaseModel
 
-	Name  string `gorm:"type:varchar(150);not null" json:"name"`
+	Name  string `gorm:"type:varchar(150);not null;index" json:"name"`     // indexed for fast search/sort at scale
 	SKU   string `gorm:"type:varchar(50);not null;uniqueIndex" json:"sku"` // Stock Keeping Unit — unique product code
 	Image string `gorm:"type:varchar(255)" json:"image"`                   // relative URL e.g. /uploads/abc.jpg
 
