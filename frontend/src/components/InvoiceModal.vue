@@ -26,7 +26,11 @@ const printPage = () => window.print()
 
 // Company master data (seller details) for the invoice header.
 const company = ref({ company_name: 'Inventory MS', address: '', phone: '', tax_id: '' })
-const companyLine = computed(() => [company.value.address, company.value.phone].filter(Boolean).join(' · '))
+const companyLine = computed(() => {
+  const c = company.value
+  const place = [c.address, c.city, c.country].filter(Boolean).join(', ')
+  return [place, c.phone, c.website].filter(Boolean).join(' · ')
+})
 
 onMounted(async () => {
   try {
@@ -54,7 +58,10 @@ onMounted(async () => {
         <div class="relative bg-gradient-to-r from-brand-600 to-indigo-700 px-8 py-6 text-white">
           <div class="flex items-start justify-between">
             <div class="flex items-center gap-3">
-              <span class="grid h-11 w-11 place-items-center rounded-xl bg-white/15 text-xl backdrop-blur">📦</span>
+              <span class="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/15 text-xl backdrop-blur">
+                <img v-if="company.logo" :src="assetUrl(company.logo)" alt="logo" class="h-full w-full object-contain" />
+                <template v-else>📦</template>
+              </span>
               <div>
                 <div class="text-lg font-bold leading-tight">{{ company.company_name }}</div>
                 <div class="text-xs text-white/70">{{ companyLine }}</div>
@@ -145,7 +152,7 @@ onMounted(async () => {
           </div>
 
           <div class="mt-6 rounded-lg bg-slate-50 py-2 text-center text-xs font-medium text-slate-400">
-            Thank you for your business 🙏
+            {{ company.invoice_footer || 'Thank you for your business 🙏' }}
           </div>
         </div>
       </div>

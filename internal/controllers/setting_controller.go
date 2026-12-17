@@ -19,12 +19,18 @@ func NewSettingController(service services.SettingService) *SettingController {
 }
 
 type UpdateSettingRequest struct {
-	CompanyName string `json:"company_name" binding:"required,max=150"`
-	Address     string `json:"address" binding:"max=255"`
-	Phone       string `json:"phone" binding:"max=50"`
-	Email       string `json:"email" binding:"omitempty,email,max=100"`
-	TaxID       string `json:"tax_id" binding:"max=50"`
-	Currency    string `json:"currency" binding:"max=10"`
+	CompanyName   string `json:"company_name" binding:"required,max=150"`
+	Logo          string `json:"logo" binding:"max=255"`
+	Address       string `json:"address" binding:"max=255"`
+	City          string `json:"city" binding:"max=100"`
+	Country       string `json:"country" binding:"max=100"`
+	Phone         string `json:"phone" binding:"max=50"`
+	Email         string `json:"email" binding:"omitempty,email,max=100"`
+	Website       string `json:"website" binding:"max=150"`
+	TaxID         string `json:"tax_id" binding:"max=50"`
+	RegNo         string `json:"reg_no" binding:"max=50"`
+	Currency      string `json:"currency" binding:"max=10"`
+	InvoiceFooter string `json:"invoice_footer" binding:"max=255"`
 }
 
 // Get godoc
@@ -60,12 +66,18 @@ func (ctrl *SettingController) Update(c *gin.Context) {
 	}
 
 	updated, err := ctrl.service.Update(&models.Setting{
-		CompanyName: req.CompanyName,
-		Address:     req.Address,
-		Phone:       req.Phone,
-		Email:       req.Email,
-		TaxID:       req.TaxID,
-		Currency:    req.Currency,
+		CompanyName:   req.CompanyName,
+		Logo:          req.Logo,
+		Address:       req.Address,
+		City:          req.City,
+		Country:       req.Country,
+		Phone:         req.Phone,
+		Email:         req.Email,
+		Website:       req.Website,
+		TaxID:         req.TaxID,
+		RegNo:         req.RegNo,
+		Currency:      req.Currency,
+		InvoiceFooter: req.InvoiceFooter,
 	})
 	if err != nil {
 		if errors.Is(err, services.ErrCompanyNameRequired) {
