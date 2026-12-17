@@ -43,8 +43,13 @@ export const useAuthStore = defineStore('auth', {
       } catch (_) {
         /* ignore — clear locally regardless */
       }
-      this.$reset()
+      // Clear persisted storage FIRST, then empty the in-memory state.
+      // (Calling $reset() before clearing would re-read the still-present
+      //  token from localStorage and leave the user "logged in".)
       localStorage.clear()
+      this.user = null
+      this.permissions = []
+      this.accessToken = ''
     },
   },
 })

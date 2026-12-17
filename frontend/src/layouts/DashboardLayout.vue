@@ -142,8 +142,11 @@ function toggleTheme() {
 }
 
 async function logout() {
+  profileOpen.value = false
   await auth.logout()
-  router.push('/login')
+  // Hard redirect guarantees a clean slate (no stale in-memory state),
+  // so repeated login/logout cycles always work.
+  window.location.href = '/login'
 }
 
 const initial = computed(() => (auth.user?.name || '?').charAt(0).toUpperCase())
