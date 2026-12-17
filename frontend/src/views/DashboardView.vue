@@ -121,9 +121,11 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-      <!-- Soft decorative bubbles -->
-      <div class="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
-      <div class="pointer-events-none absolute -bottom-20 right-28 h-52 w-52 rounded-full bg-white/5" />
+      <!-- Soft decorative bubbles (gently floating) -->
+      <div class="float-slow pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
+      <div class="float-slower pointer-events-none absolute -bottom-20 right-28 h-52 w-52 rounded-full bg-white/5" />
+      <!-- One-pass light sheen sweeping across the hero on load -->
+      <div class="hero-sheen pointer-events-none absolute inset-0" />
     </section>
 
     <!-- Balances & stock -->
@@ -290,9 +292,40 @@ onMounted(async () => {
   animation-delay: 0.38s;
 }
 
+/* Hero: a one-pass light sheen sweeps across on load. */
+.hero-sheen {
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.14) 48%, transparent 66%);
+  transform: translateX(-120%);
+  animation: sheen 1.6s ease-out 0.25s both;
+}
+@keyframes sheen {
+  to {
+    transform: translateX(120%);
+  }
+}
+
+/* Decorative blobs drift slowly for a sense of depth. */
+.float-slow {
+  animation: floaty 9s ease-in-out infinite;
+}
+.float-slower {
+  animation: floaty 13s ease-in-out infinite;
+}
+@keyframes floaty {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+
 /* Accessibility: respect users who prefer less motion. */
 @media (prefers-reduced-motion: reduce) {
-  .dash-reveal > * {
+  .dash-reveal > *,
+  .hero-sheen,
+  .float-slow,
+  .float-slower {
     animation: none;
   }
 }

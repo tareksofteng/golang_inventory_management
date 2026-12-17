@@ -28,8 +28,8 @@ defineProps({
   <component
     :is="to ? 'RouterLink' : 'div'"
     :to="to || undefined"
-    class="card block p-4 transition hover:shadow-md sm:p-5"
-    :class="to ? 'hover:-translate-y-0.5 hover:border-brand-300 dark:hover:border-brand-600' : ''"
+    class="card block p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5"
+    :class="to ? 'hover:border-brand-300 dark:hover:border-brand-600' : ''"
   >
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">

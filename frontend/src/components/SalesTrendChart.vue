@@ -113,11 +113,11 @@ const tipLeft = computed(() => {
 
       <template v-if="hasData">
         <!-- Area wash + 2px line, both in the single series hue -->
-        <path :d="areaPath" fill="currentColor" fill-opacity="0.10" class="text-brand-600 dark:text-brand-500" />
+        <path :d="areaPath" fill="currentColor" fill-opacity="0.10" class="area-fade text-brand-600 dark:text-brand-500" />
         <path
           :d="linePath" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linejoin="round" stroke-linecap="round"
-          class="text-brand-600 dark:text-brand-500"
+          class="line-draw text-brand-600 dark:text-brand-500"
         />
 
         <!-- Crosshair for the hovered column -->
@@ -192,5 +192,37 @@ const tipLeft = computed(() => {
 }
 :global(.dark) .viz {
   --viz-surface: #1e293b; /* slate-800 = card bg in dark */
+}
+
+/* The trend line draws itself in on load; the area fades up behind it. */
+.line-draw {
+  stroke-dasharray: 2000;
+  animation: drawLine 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes drawLine {
+  from {
+    stroke-dashoffset: 2000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.area-fade {
+  animation: areaFade 1.1s ease-out forwards;
+}
+@keyframes areaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .line-draw,
+  .area-fade {
+    animation: none;
+    stroke-dasharray: none;
+  }
 }
 </style>
