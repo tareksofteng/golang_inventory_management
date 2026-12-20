@@ -36,8 +36,9 @@ type DueReport struct {
 }
 
 type StockReport struct {
-	TotalValue float64          `json:"total_value"`
-	Items      []models.Product `json:"items"`
+	Summary repositories.StockSummary `json:"summary"`
+	Items   []models.Product          `json:"items"`
+	Total   int64                     `json:"-"` // filtered row count, for pagination meta
 }
 
 // ProductProfitItem is one row of the product profitability report.
@@ -118,7 +119,8 @@ type ReportService interface {
 	Purchases(from, to time.Time) (*PurchaseReport, error)
 	CustomerDue() (*DueReport, error)
 	SupplierDue() (*DueReport, error)
-	Stock(categoryID uint) (*StockReport, error)
+	Stock(f repositories.StockFilter) (*StockReport, error)
+	StockExport(f repositories.StockFilter) ([]models.Product, error)
 	ProductProfit(from, to time.Time) (*ProductProfitReport, error)
 	ReceivableAging(asOf time.Time) (*AgingReport, error)
 	PayableAging(asOf time.Time) (*AgingReport, error)
@@ -393,14 +395,22 @@ func (s *reportService) SupplierDue() (*DueReport, error) {
 	return &DueReport{TotalDue: total, Suppliers: suppliers}, nil
 }
 
-func (s *reportService) Stock(categoryID uint) (*StockReport, error) {
-	items, err := s.repo.StockReport(categoryID)
+func (s *reportService) Stock(f repositories.StockFilter) (*StockReport, error) {
+	summary, err := s.repo.StockSummary(f.CategoryID, f.Search)
 	if err != nil {
 		return nil, err
 	}
-	var total float64
-	for _, p := range items {
-		total += float64(p.Quantity) * p.CostPrice
+	items, total, err := s.repo.StockItems(f)
+	if err != nil {
+		return nil, err
 	}
-	return &StockReport{TotalValue: total, Items: items}, nil
+	return &StockReport{Summary: summary, Items: items, Total: total}, nil
+}
+
+// StockExport returns every product matching the filter (no pagination) for a
+// CSV download; Limit 0 tells the repository to skip the page window.
+func (s *reportService) StockExport(f repositories.StockFilter) ([]models.Product, error) {
+	f.Offset, f.Limit = 0, 0
+	items, _, err := s.repo.StockItems(f)
+	return items, err
 }

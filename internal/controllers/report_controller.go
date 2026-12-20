@@ -1,10 +1,14 @@
 package controllers
 
 import (
+	"encoding/csv"
+	"fmt"
 	"strconv"
 	"time"
 
+	"inventory-api/internal/repositories"
 	"inventory-api/internal/services"
+	"inventory-api/pkg/pagination"
 	"inventory-api/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -224,11 +228,73 @@ func (ctrl *ReportController) SupplierDue(c *gin.Context) {
 // @Param    category_id  query  int  false  "Filter by category id"
 // @Router   /reports/stock [get]
 func (ctrl *ReportController) Stock(c *gin.Context) {
+	p := pagination.Parse(c)
 	categoryID, _ := strconv.ParseUint(c.Query("category_id"), 10, 64)
-	report, err := ctrl.service.Stock(uint(categoryID))
+	report, err := ctrl.service.Stock(repositories.StockFilter{
+		CategoryID: uint(categoryID),
+		Search:     p.Search,
+		Status:     c.Query("status"),
+		Offset:     p.Offset(),
+		Limit:      p.PerPage,
+	})
 	if err != nil {
 		response.InternalError(c, "Failed to build stock report")
 		return
 	}
-	response.Success(c, "Stock report", report)
+	response.Success(c, "Stock report", gin.H{
+		"summary": report.Summary,
+		"items":   report.Items,
+		"meta": response.Meta{
+			Page:       p.Page,
+			PerPage:    p.PerPage,
+			Total:      report.Total,
+			TotalPages: pagination.TotalPages(report.Total, p.PerPage),
+		},
+	})
+}
+
+// StockExport streams the full filtered stock sheet as CSV (no pagination), so
+// the on-screen report can stay fast while the download stays complete.
+func (ctrl *ReportController) StockExport(c *gin.Context) {
+	categoryID, _ := strconv.ParseUint(c.Query("category_id"), 10, 64)
+	items, err := ctrl.service.StockExport(repositories.StockFilter{
+		CategoryID: uint(categoryID),
+		Search:     c.Query("search"),
+		Status:     c.Query("status"),
+	})
+	if err != nil {
+		response.InternalError(c, "Failed to export stock report")
+		return
+	}
+
+	filename := fmt.Sprintf("stock-report-%s.csv", time.Now().Format("2006-01-02"))
+	c.Header("Content-Disposition", "attachment; filename="+filename)
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+
+	w := csv.NewWriter(c.Writer)
+	defer w.Flush()
+
+	_ = w.Write([]string{"SKU", "Name", "Category", "Quantity", "Reorder level", "Unit cost", "Stock value", "Status"})
+	for _, p := range items {
+		category := ""
+		if p.Category != nil {
+			category = p.Category.Name
+		}
+		status := "In stock"
+		if p.Quantity == 0 {
+			status = "Out of stock"
+		} else if p.Quantity <= p.ReorderLevel {
+			status = "Low stock"
+		}
+		_ = w.Write([]string{
+			p.SKU,
+			p.Name,
+			category,
+			strconv.Itoa(p.Quantity),
+			strconv.Itoa(p.ReorderLevel),
+			strconv.FormatFloat(p.CostPrice, 'f', 2, 64),
+			strconv.FormatFloat(float64(p.Quantity)*p.CostPrice, 'f', 2, 64),
+			status,
+		})
+	}
 }

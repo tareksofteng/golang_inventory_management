@@ -25,7 +25,8 @@ type ReportRepository interface {
 	PurchasesBetween(from, to time.Time) ([]models.Purchase, error)
 	CustomersWithDue() ([]models.Customer, error)
 	SuppliersWithDue() ([]models.Supplier, error)
-	StockReport(categoryID uint) ([]models.Product, error)
+	StockItems(f StockFilter) ([]models.Product, int64, error)
+	StockSummary(categoryID uint, search string) (StockSummary, error)
 	ProductProfit(from, to time.Time) ([]ProductProfitRow, error)
 	UnpaidSales() ([]models.Sale, error)
 	UnpaidPurchases() ([]models.Purchase, error)
@@ -122,14 +123,94 @@ func (r *reportRepository) SuppliersWithDue() ([]models.Supplier, error) {
 	return suppliers, err
 }
 
-// StockReport lists active products with their category for the stock sheet,
-// optionally filtered to a single category (categoryID == 0 means all).
-func (r *reportRepository) StockReport(categoryID uint) ([]models.Product, error) {
-	var products []models.Product
-	q := r.db.Preload("Category").Where("is_active = ?", true)
+// StockFilter narrows the stock report. Status is "" (all), "low"
+// (0 < qty <= reorder level), "out" (qty == 0) or "in" (qty > reorder level).
+// Offset/Limit paginate the item rows so the sheet stays fast at 50k+ products.
+type StockFilter struct {
+	CategoryID uint
+	Search     string
+	Status     string
+	Offset     int
+	Limit      int
+}
+
+// StockSummary are aggregates computed in SQL over the whole filtered scope —
+// not just the current page — so the summary cards stay accurate under paging.
+type StockSummary struct {
+	ProductCount int64   `json:"product_count"`
+	TotalUnits   int64   `json:"total_units"`
+	TotalValue   float64 `json:"total_value"`
+	LowStock     int64   `json:"low_stock"`
+	OutOfStock   int64   `json:"out_of_stock"`
+}
+
+// stockScope is the shared base query: active products, optionally narrowed by
+// category and a name/SKU search. The status filter is applied separately so
+// the summary cards can describe the full scope regardless of the table filter.
+func (r *reportRepository) stockScope(categoryID uint, search string) *gorm.DB {
+	q := r.db.Model(&models.Product{}).Where("is_active = ?", true)
 	if categoryID > 0 {
 		q = q.Where("category_id = ?", categoryID)
 	}
-	err := q.Order("quantity ASC").Find(&products).Error
-	return products, err
+	if search != "" {
+		like := "%" + search + "%"
+		q = q.Where("name LIKE ? OR sku LIKE ?", like, like)
+	}
+	return q
+}
+
+func applyStockStatus(q *gorm.DB, status string) *gorm.DB {
+	switch status {
+	case "out":
+		return q.Where("quantity = 0")
+	case "low":
+		return q.Where("quantity > 0 AND quantity <= reorder_level")
+	case "in":
+		return q.Where("quantity > reorder_level")
+	}
+	return q
+}
+
+// StockItems returns one paginated, filtered page of products plus the total
+// row count for that filter (for pagination), lowest stock first.
+func (r *reportRepository) StockItems(f StockFilter) ([]models.Product, int64, error) {
+	base := applyStockStatus(r.stockScope(f.CategoryID, f.Search), f.Status)
+
+	var total int64
+	if err := base.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var products []models.Product
+	q := base.Preload("Category").Order("quantity ASC")
+	if f.Limit > 0 { // Limit <= 0 means "all rows" — used by the CSV export.
+		q = q.Offset(f.Offset).Limit(f.Limit)
+	}
+	err := q.Find(&products).Error
+	return products, total, err
+}
+
+// StockSummary aggregates count, units, value and the low/out breakdown over the
+// category+search scope (the status filter is intentionally ignored here).
+func (r *reportRepository) StockSummary(categoryID uint, search string) (StockSummary, error) {
+	var s StockSummary
+	var agg struct {
+		Count int64
+		Units int64
+		Value float64
+	}
+	if err := r.stockScope(categoryID, search).
+		Select("COUNT(*) AS count, COALESCE(SUM(quantity),0) AS units, COALESCE(SUM(quantity*cost_price),0) AS value").
+		Scan(&agg).Error; err != nil {
+		return s, err
+	}
+	s.ProductCount, s.TotalUnits, s.TotalValue = agg.Count, agg.Units, agg.Value
+
+	if err := r.stockScope(categoryID, search).Where("quantity = 0").Count(&s.OutOfStock).Error; err != nil {
+		return s, err
+	}
+	if err := r.stockScope(categoryID, search).Where("quantity > 0 AND quantity <= reorder_level").Count(&s.LowStock).Error; err != nil {
+		return s, err
+	}
+	return s, nil
 }

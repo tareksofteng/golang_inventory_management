@@ -164,6 +164,7 @@ func registerReportRoutes(rg *gin.RouterGroup, ctrl *controllers.ReportControlle
 		g.GET("/customer-due", ctrl.CustomerDue)
 		g.GET("/supplier-due", ctrl.SupplierDue)
 		g.GET("/stock", ctrl.Stock)
+		g.GET("/stock/export", ctrl.StockExport)
 	}
 }
 
