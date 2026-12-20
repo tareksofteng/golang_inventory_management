@@ -32,6 +32,21 @@ const taxAmount = computed(() => (taxable.value * (Number(form.tax_percent) || 0
 const grandTotal = computed(() => taxable.value + taxAmount.value)
 const due = computed(() => grandTotal.value - (Number(form.paid_amount) || 0))
 
+// Total units across all lines — shown in the sticky footer.
+const totalUnits = computed(() => form.items.reduce((s, it) => s + (Number(it.quantity) || 0), 0))
+// A line is over-stock when its quantity exceeds available stock. Selling more
+// than we hold is blocked so the demo never posts impossible inventory.
+const hasStockIssue = computed(() => form.items.some((it) => Number(it.quantity) > it.stock))
+const canSave = computed(() => form.items.length > 0 && !hasStockIssue.value && !saving.value)
+
+function stepQty(it, delta) {
+  const next = (Number(it.quantity) || 0) + delta
+  it.quantity = Math.max(1, Math.min(next, it.stock || next))
+}
+function payFull() {
+  form.paid_amount = Number(grandTotal.value.toFixed(2))
+}
+
 async function load() {
   loading.value = true
   try {
@@ -177,99 +192,147 @@ onMounted(async () => {
       </div>
     </div>
 
-    <Modal v-if="showModal" title="New Sale" size="max-w-4xl" @close="showModal = false">
+    <Modal v-if="showModal" title="New Sale" size="max-w-5xl" @close="showModal = false">
       <form class="space-y-5" @submit.prevent="save">
-        <div v-if="formError" class="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10">{{ formError }}</div>
+        <div v-if="formError" class="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-500/10">
+          <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" /></svg>
+          {{ formError }}
+        </div>
 
+        <!-- Step 1: customer + product search -->
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="label">Customer</label>
+            <label class="label flex items-center gap-1.5">
+              <span class="grid h-5 w-5 place-items-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">1</span>
+              Customer
+            </label>
             <select v-model="form.customer_id" class="input">
               <option v-for="c in customers" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
-            <div v-if="selectedCustomer" class="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-700/40">
-              <span v-if="selectedCustomer.phone">📞 {{ selectedCustomer.phone }}</span>
-              <span v-if="selectedCustomer.address"> · 📍 {{ selectedCustomer.address }}</span>
-              <span v-if="selectedCustomer.due > 0" class="text-amber-600"> · Due: {{ money(selectedCustomer.due) }}</span>
+            <div v-if="selectedCustomer" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-700/40">
+              <span v-if="selectedCustomer.phone" class="inline-flex items-center gap-1"><svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" /></svg>{{ selectedCustomer.phone }}</span>
+              <span v-if="selectedCustomer.address" class="inline-flex items-center gap-1"><svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" /></svg>{{ selectedCustomer.address }}</span>
+              <span v-if="selectedCustomer.due > 0" class="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">Existing due: {{ money(selectedCustomer.due) }}</span>
             </div>
           </div>
           <div>
-            <label class="label">Add Product</label>
+            <label class="label flex items-center gap-1.5">
+              <span class="grid h-5 w-5 place-items-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">2</span>
+              Add product
+            </label>
             <ProductPicker :products="products" @select="addProduct" />
+            <p class="mt-1.5 text-xs text-slate-400">Search by name or SKU, then adjust quantity below.</p>
           </div>
         </div>
 
+        <!-- Step 2: line items -->
         <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+          <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 dark:border-slate-700 dark:bg-slate-700/40">
+            <span class="text-sm font-semibold">Items</span>
+            <span class="badge bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300">{{ form.items.length }} line{{ form.items.length === 1 ? '' : 's' }}</span>
+          </div>
           <table class="w-full text-left text-sm">
-            <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-700/40">
+            <thead class="text-xs uppercase text-slate-400">
               <tr>
-                <th class="px-3 py-2">Product</th>
-                <th class="w-24 px-3 py-2">Qty</th>
-                <th class="w-32 px-3 py-2">Unit Price</th>
-                <th class="w-32 px-3 py-2 text-right">Subtotal</th>
-                <th class="w-10 px-3 py-2"></th>
+                <th class="px-4 py-2 font-medium">Product</th>
+                <th class="w-36 px-3 py-2 text-center font-medium">Qty</th>
+                <th class="w-36 px-3 py-2 font-medium">Unit price</th>
+                <th class="w-32 px-4 py-2 text-right font-medium">Subtotal</th>
+                <th class="w-10 px-2 py-2"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-              <tr v-if="!form.items.length"><td colspan="5" class="px-3 py-6 text-center text-slate-400">Search and add products above</td></tr>
-              <tr v-for="(it, i) in form.items" :key="it.product_id">
-                <td class="px-3 py-2">
-                  <div class="flex items-center gap-2">
-                    <img v-if="it.image" :src="assetUrl(it.image)" class="h-8 w-8 rounded border border-slate-200 object-cover" />
-                    <span v-else class="grid h-8 w-8 place-items-center rounded bg-slate-100 text-[9px] text-slate-400 dark:bg-slate-600">IMG</span>
-                    <div>
-                      <div class="font-medium">{{ it.name }}</div>
-                      <div class="text-xs" :class="it.quantity > it.stock ? 'text-red-500' : 'text-slate-400'">{{ it.sku }} · stock {{ it.stock }}</div>
+              <tr v-if="!form.items.length">
+                <td colspan="5" class="px-4 py-10 text-center">
+                  <svg class="mx-auto mb-2 h-8 w-8 text-slate-300 dark:text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z" /></svg>
+                  <p class="text-sm text-slate-400">No items yet — search a product above to start the sale.</p>
+                </td>
+              </tr>
+              <tr v-for="(it, i) in form.items" :key="it.product_id" class="align-middle">
+                <td class="px-4 py-2.5">
+                  <div class="flex items-center gap-2.5">
+                    <img v-if="it.image" :src="assetUrl(it.image)" class="h-9 w-9 rounded-lg border border-slate-200 object-cover dark:border-slate-600" />
+                    <span v-else class="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-[9px] text-slate-400 dark:bg-slate-600">IMG</span>
+                    <div class="min-w-0">
+                      <div class="truncate font-medium">{{ it.name }}</div>
+                      <div class="text-xs" :class="it.quantity > it.stock ? 'font-medium text-red-500' : 'text-slate-400'">
+                        {{ it.sku }} · {{ it.quantity > it.stock ? 'only ' + it.stock + ' in stock' : 'stock ' + it.stock }}
+                      </div>
                     </div>
                   </div>
                 </td>
-                <td class="px-3 py-2"><input v-model.number="it.quantity" type="number" min="1" :max="it.stock" class="input !py-1.5" /></td>
-                <td class="px-3 py-2"><input v-model.number="it.unit_price" type="number" step="any" min="0" class="input !py-1.5" /></td>
-                <td class="px-3 py-2 text-right font-medium">{{ money(it.quantity * it.unit_price) }}</td>
-                <td class="px-3 py-2"><button type="button" class="btn-danger !px-2 !py-1 text-xs" @click="removeRow(i)">✕</button></td>
+                <td class="px-3 py-2.5">
+                  <div class="mx-auto flex w-fit items-center rounded-lg border border-slate-200 dark:border-slate-600">
+                    <button type="button" class="grid h-8 w-8 place-items-center text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-700" :disabled="it.quantity <= 1" @click="stepQty(it, -1)">−</button>
+                    <input v-model.number="it.quantity" type="number" min="1" :max="it.stock" class="w-12 border-x border-slate-200 bg-transparent py-1.5 text-center text-sm focus:outline-none dark:border-slate-600" />
+                    <button type="button" class="grid h-8 w-8 place-items-center text-slate-500 hover:bg-slate-100 disabled:opacity-40 dark:hover:bg-slate-700" :disabled="it.quantity >= it.stock" @click="stepQty(it, 1)">+</button>
+                  </div>
+                </td>
+                <td class="px-3 py-2.5">
+                  <div class="flex items-center rounded-lg border border-slate-200 focus-within:border-brand-400 focus-within:ring-2 focus-within:ring-brand-100 dark:border-slate-600 dark:focus-within:ring-brand-500/20">
+                    <span class="pl-2 text-xs text-slate-400">৳</span>
+                    <input v-model.number="it.unit_price" type="number" step="any" min="0" class="w-full bg-transparent px-1.5 py-1.5 text-sm focus:outline-none" />
+                  </div>
+                </td>
+                <td class="px-4 py-2.5 text-right font-semibold tabular-nums">{{ money(it.quantity * it.unit_price) }}</td>
+                <td class="px-2 py-2.5">
+                  <button type="button" class="grid h-7 w-7 place-items-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-500/10" title="Remove" @click="removeRow(i)">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+                  </button>
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
-          <div>
+        <!-- Step 3: note + summary -->
+        <div class="grid gap-5 lg:grid-cols-5">
+          <div class="lg:col-span-2">
             <label class="label">Note</label>
-            <textarea v-model="form.note" rows="3" class="input" placeholder="Optional remark / reference"></textarea>
+            <textarea v-model="form.note" rows="5" class="input" placeholder="Optional remark / reference"></textarea>
           </div>
 
-          <div class="space-y-2 rounded-xl bg-slate-50 p-4 text-sm dark:bg-slate-700/40">
+          <div class="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-700/40 lg:col-span-3">
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">Subtotal</span><span class="font-medium">{{ money(subtotal) }}</span>
+              <span class="text-slate-500">Subtotal</span><span class="font-medium tabular-nums">{{ money(subtotal) }}</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">Discount</span>
-              <input v-model.number="form.discount" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
+              <span class="text-slate-500">Discount (৳)</span>
+              <input v-model.number="form.discount" type="number" step="any" min="0" class="input !w-32 !py-1 text-right" />
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">VAT / Tax (%)</span>
-              <input v-model.number="form.tax_percent" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
+              <input v-model.number="form.tax_percent" type="number" step="any" min="0" class="input !w-32 !py-1 text-right" />
             </div>
             <div class="flex items-center justify-between text-slate-500">
-              <span>Tax Amount</span><span>{{ money(taxAmount) }}</span>
+              <span>Tax amount</span><span class="tabular-nums">{{ money(taxAmount) }}</span>
             </div>
-            <div class="flex items-center justify-between border-t border-slate-200 pt-2 text-base font-bold dark:border-slate-600">
-              <span>Grand Total</span><span class="text-brand-600">{{ money(grandTotal) }}</span>
+            <div class="flex items-center justify-between rounded-lg bg-brand-50 px-3 py-2 text-base font-bold dark:bg-brand-500/10">
+              <span>Grand total</span><span class="text-brand-600 tabular-nums dark:text-brand-300">{{ money(grandTotal) }}</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">Paid</span>
-              <input v-model.number="form.paid_amount" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
+              <span class="flex items-center gap-2 text-slate-500">Paid
+                <button type="button" class="rounded-md bg-brand-100 px-2 py-0.5 text-xs font-medium text-brand-700 hover:bg-brand-200 dark:bg-brand-500/20 dark:text-brand-300" @click="payFull">Full</button>
+              </span>
+              <input v-model.number="form.paid_amount" type="number" step="any" min="0" class="input !w-32 !py-1 text-right" />
             </div>
-            <div class="flex items-center justify-between font-semibold">
+            <div class="flex items-center justify-between border-t border-slate-200 pt-2 font-semibold dark:border-slate-600">
               <span class="text-slate-500">Due</span>
-              <span :class="due > 0 ? 'text-amber-600' : 'text-emerald-600'">{{ money(due) }}</span>
+              <span class="tabular-nums" :class="due > 0 ? 'text-amber-600' : 'text-emerald-600'">{{ money(due) }}</span>
             </div>
           </div>
         </div>
 
-        <div class="flex justify-end gap-2">
-          <button type="button" class="btn-ghost" @click="showModal = false">Cancel</button>
-          <button type="submit" class="btn-primary" :disabled="saving">{{ saving ? 'Saving…' : 'Save Sale' }}</button>
+        <!-- Sticky footer -->
+        <div class="sticky bottom-0 -mx-6 -mb-6 flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-3 dark:border-slate-700 dark:bg-slate-800">
+          <div class="text-sm text-slate-500">
+            <span class="font-medium text-slate-700 dark:text-slate-200">{{ totalUnits }}</span> unit{{ totalUnits === 1 ? '' : 's' }} ·
+            <span class="font-medium text-slate-700 dark:text-slate-200">{{ money(grandTotal) }}</span>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" class="btn-ghost" @click="showModal = false">Cancel</button>
+            <button type="submit" class="btn-primary" :disabled="!canSave" :title="hasStockIssue ? 'Some items exceed available stock' : ''">{{ saving ? 'Saving…' : 'Save Sale' }}</button>
+          </div>
         </div>
       </form>
     </Modal>
