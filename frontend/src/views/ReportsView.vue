@@ -38,26 +38,58 @@ const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.get
 const from = ref(iso)
 const to = ref(iso)
 
-// Stock report: category filter.
+// Stock report: category + search + status filters, server-side paginated so
+// the sheet stays fast even with 50k+ products.
 const categories = ref([])
 const categoryId = ref('')
+const stockSearch = ref('')
+const stockStatus = ref('') // '', 'low', 'out', 'in'
+const stockPage = ref(1)
+const stockMeta = ref({ page: 1, total: 0, total_pages: 1 })
+const STOCK_PER_PAGE = 20
+let searchTimer = null
 
 async function load() {
   loading.value = true
   data.value = null
   try {
     const params = active.value.ranged ? { from: from.value, to: to.value } : {}
-    if (type.value === 'stock' && categoryId.value) params.category_id = categoryId.value
+    if (type.value === 'stock') {
+      params.page = stockPage.value
+      params.per_page = STOCK_PER_PAGE
+      if (categoryId.value) params.category_id = categoryId.value
+      if (stockSearch.value) params.search = stockSearch.value
+      if (stockStatus.value) params.status = stockStatus.value
+    }
     const res = await api.get(active.value.endpoint, { params })
     data.value = res.data.data
+    if (type.value === 'stock' && res.data.data.meta) stockMeta.value = res.data.data.meta
   } finally {
     loading.value = false
   }
 }
 
-watch(type, load)
-watch(categoryId, () => {
-  if (type.value === 'stock') load()
+// A filter change (category/status) or a new search resets to the first page.
+function reloadStock() {
+  stockPage.value = 1
+  load()
+}
+function onStockSearch() {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(reloadStock, 300)
+}
+function stockGoto(p) {
+  if (p < 1 || p > (stockMeta.value.total_pages || 1)) return
+  stockPage.value = p
+  load()
+}
+
+watch(type, () => {
+  stockPage.value = 1
+  load()
+})
+watch([categoryId, stockStatus], () => {
+  if (type.value === 'stock') reloadStock()
 })
 
 const fmtDate = (d) => new Date(d).toLocaleDateString()
@@ -109,21 +141,39 @@ function buildCsv() {
     const list = d.customers || d.suppliers || []
     return { headers: ['Name', 'Phone', 'Due'], rows: list.map((r) => [r.name, r.phone || '', r.due]) }
   }
-  if (type.value === 'stock') {
-    return {
-      headers: ['Product', 'SKU', 'Category', 'Qty', 'Cost', 'Value'],
-      rows: d.items.map((p) => [p.name, p.sku, p.category?.name || '', p.quantity, p.cost_price, p.quantity * p.cost_price]),
-    }
-  }
+  // Stock is exported server-side (full filtered set) via exportStock().
   return null
 }
 
 const canExport = computed(() => {
+  // Stock exports the full filtered set from the server, so base it on the
+  // summary count rather than the current (paged) rows.
+  if (type.value === 'stock') return !!data.value && data.value.summary.product_count > 0
   const c = buildCsv()
   return !!c && c.rows.length > 0
 })
 
+// Stock: download the complete filtered sheet from the server (not just the
+// current page), with the auth token attached via the axios instance.
+async function exportStock() {
+  const params = {}
+  if (categoryId.value) params.category_id = categoryId.value
+  if (stockSearch.value) params.search = stockSearch.value
+  if (stockStatus.value) params.status = stockStatus.value
+  const res = await api.get('/reports/stock/export', { params, responseType: 'blob' })
+  const url = URL.createObjectURL(res.data)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `stock-report-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 function exportCsv() {
+  if (type.value === 'stock') {
+    exportStock()
+    return
+  }
   const c = buildCsv()
   if (!c || !c.rows.length) return
   downloadCsv(`${type.value}-report-${new Date().toISOString().slice(0, 10)}.csv`, c.headers, c.rows)
@@ -163,16 +213,24 @@ onMounted(async () => {
       <button class="btn-primary" @click="load">Apply</button>
     </div>
 
-    <!-- Category filter (stock report only) -->
+    <!-- Filters (stock report only) -->
     <div v-if="type === 'stock'" class="card mb-4 flex flex-wrap items-center gap-3 p-4 print:hidden">
-      <span class="text-sm font-medium text-slate-600 dark:text-slate-300">Filter by Category</span>
-      <select v-model="categoryId" class="input max-w-xs">
-        <option value="">All Categories</option>
+      <div class="relative min-w-[14rem] flex-1">
+        <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3m1.8-4.45a6.25 6.25 0 1 1-12.5 0 6.25 6.25 0 0 1 12.5 0Z" /></svg>
+        </span>
+        <input v-model="stockSearch" type="text" class="input pl-9" placeholder="Search product name or SKU…" @input="onStockSearch" />
+      </div>
+      <select v-model="categoryId" class="input max-w-[12rem]">
+        <option value="">All categories</option>
         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
-      <span v-if="data" class="ml-auto rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-600/20 dark:text-brand-200">
-        {{ data.items.length }} product(s)
-      </span>
+      <select v-model="stockStatus" class="input max-w-[12rem]">
+        <option value="">All stock</option>
+        <option value="in">In stock</option>
+        <option value="low">Low stock</option>
+        <option value="out">Out of stock</option>
+      </select>
     </div>
 
     <div v-if="loading" class="py-16 text-center text-slate-400">Loading…</div>
@@ -239,9 +297,17 @@ onMounted(async () => {
         <span class="text-sm text-slate-500">Total Outstanding: </span>
         <span class="text-xl font-bold text-amber-600">{{ money(data.total_due) }}</span>
       </div>
-      <div v-if="type === 'stock'" class="card p-4">
-        <span class="text-sm text-slate-500">Total Stock Value: </span>
-        <span class="text-xl font-bold text-brand-600">{{ money(data.total_value) }}</span>
+      <!-- Stock summary cards (computed over the whole filtered scope) -->
+      <div v-if="type === 'stock'" class="grid grid-cols-2 gap-4 lg:grid-cols-5">
+        <div class="card p-4"><div class="text-sm text-slate-500">Products</div><div class="truncate text-lg font-bold tabular-nums">{{ data.summary.product_count.toLocaleString('en-IN') }}</div></div>
+        <div class="card p-4"><div class="text-sm text-slate-500">Units in stock</div><div class="truncate text-lg font-bold tabular-nums">{{ data.summary.total_units.toLocaleString('en-IN') }}</div></div>
+        <div class="card p-4"><div class="text-sm text-slate-500">Stock value</div><div class="truncate text-lg font-bold tabular-nums text-brand-600" :title="money(data.summary.total_value)">{{ money(data.summary.total_value) }}</div></div>
+        <button type="button" class="card p-4 text-left transition hover:border-amber-300 hover:shadow-md" :class="stockStatus === 'low' ? 'ring-2 ring-amber-300' : ''" @click="stockStatus = stockStatus === 'low' ? '' : 'low'">
+          <div class="text-sm text-slate-500">Low stock</div><div class="truncate text-lg font-bold tabular-nums text-amber-600">{{ data.summary.low_stock.toLocaleString('en-IN') }}</div>
+        </button>
+        <button type="button" class="card p-4 text-left transition hover:border-red-300 hover:shadow-md" :class="stockStatus === 'out' ? 'ring-2 ring-red-300' : ''" @click="stockStatus = stockStatus === 'out' ? '' : 'out'">
+          <div class="text-sm text-slate-500">Out of stock</div><div class="truncate text-lg font-bold tabular-nums text-red-600">{{ data.summary.out_of_stock.toLocaleString('en-IN') }}</div>
+        </button>
       </div>
 
       <!-- Tables -->
@@ -351,10 +417,15 @@ onMounted(async () => {
           <!-- Stock -->
           <table v-else-if="type === 'stock'" class="w-full text-left text-sm">
             <thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-700/40">
-              <tr><th class="px-4 py-3">Product</th><th class="px-4 py-3">SKU</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Qty</th><th class="px-4 py-3">Cost</th><th class="px-4 py-3">Value</th></tr>
+              <tr>
+                <th class="px-4 py-3">Product</th><th class="px-4 py-3">SKU</th><th class="px-4 py-3">Category</th>
+                <th class="px-4 py-3 text-right">Qty</th><th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Cost</th><th class="px-4 py-3 text-right">Value</th>
+              </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-700">
-              <tr v-for="p in data.items" :key="p.id">
+              <tr v-if="!data.items.length"><td colspan="7" class="px-4 py-10 text-center text-slate-400">No products match these filters</td></tr>
+              <tr v-for="p in data.items" :key="p.id" class="hover:bg-slate-50 dark:hover:bg-slate-700/30">
                 <td class="px-4 py-3">
                   <div class="flex items-center gap-2">
                     <img v-if="p.image" :src="assetUrl(p.image)" class="h-8 w-8 rounded border border-slate-200 object-cover" />
@@ -364,11 +435,26 @@ onMounted(async () => {
                 </td>
                 <td class="px-4 py-3 text-slate-400">{{ p.sku }}</td>
                 <td class="px-4 py-3">{{ p.category?.name }}</td>
-                <td class="px-4 py-3"><span :class="p.quantity <= 10 ? 'font-semibold text-red-600' : ''">{{ p.quantity }}</span></td>
-                <td class="px-4 py-3">{{ money(p.cost_price) }}</td><td class="px-4 py-3 font-medium">{{ money(p.quantity * p.cost_price) }}</td>
+                <td class="px-4 py-3 text-right font-semibold tabular-nums" :class="p.quantity === 0 ? 'text-red-600' : p.quantity <= p.reorder_level ? 'text-amber-600' : ''">{{ p.quantity }}</td>
+                <td class="px-4 py-3">
+                  <span v-if="p.quantity === 0" class="badge bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300">Out of stock</span>
+                  <span v-else-if="p.quantity <= p.reorder_level" class="badge bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">Low</span>
+                  <span v-else class="badge bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">In stock</span>
+                </td>
+                <td class="px-4 py-3 text-right tabular-nums">{{ money(p.cost_price) }}</td>
+                <td class="px-4 py-3 text-right font-medium tabular-nums">{{ money(p.quantity * p.cost_price) }}</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Stock pagination -->
+        <div v-if="type === 'stock' && stockMeta.total_pages > 1" class="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-sm dark:border-slate-700 print:hidden">
+          <span class="text-slate-500">Page {{ stockMeta.page }} of {{ stockMeta.total_pages }} · {{ stockMeta.total.toLocaleString('en-IN') }} products</span>
+          <div class="flex gap-2">
+            <button class="btn-ghost !py-1" :disabled="stockPage <= 1" @click="stockGoto(stockPage - 1)">Prev</button>
+            <button class="btn-ghost !py-1" :disabled="stockPage >= stockMeta.total_pages" @click="stockGoto(stockPage + 1)">Next</button>
+          </div>
         </div>
       </div>
     </div>
