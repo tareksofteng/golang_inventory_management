@@ -175,7 +175,7 @@ onMounted(loadRecent)
                   <input v-model.number="p.return_qty" type="number" min="0" :max="p.available" class="input !py-1.5 text-center" :disabled="p.available <= 0" />
                 </td>
                 <td class="px-4 py-3">
-                  <input v-model.number="p.unit_value" type="number" min="0" class="input !py-1.5 text-center" />
+                  <input v-model.number="p.unit_value" type="number" step="any" min="0" class="input !py-1.5 text-center" />
                 </td>
                 <td class="px-4 py-3 text-right font-semibold">{{ money(p.return_qty * p.unit_value) }}</td>
               </tr>

@@ -215,8 +215,8 @@ onMounted(async () => {
                     <option v-for="a in accounts" :key="a.id" :value="a.id">{{ a.code }} — {{ a.name }}</option>
                   </select>
                 </td>
-                <td class="px-3 py-2"><input v-model.number="l.debit" type="number" min="0" class="input !py-1.5 text-right" @input="onDebit(l)" /></td>
-                <td class="px-3 py-2"><input v-model.number="l.credit" type="number" min="0" class="input !py-1.5 text-right" @input="onCredit(l)" /></td>
+                <td class="px-3 py-2"><input v-model.number="l.debit" type="number" step="any" min="0" class="input !py-1.5 text-right" @input="onDebit(l)" /></td>
+                <td class="px-3 py-2"><input v-model.number="l.credit" type="number" step="any" min="0" class="input !py-1.5 text-right" @input="onCredit(l)" /></td>
                 <td class="px-3 py-2"><button type="button" class="btn-danger !px-2 !py-1 text-xs" :disabled="form.lines.length <= 2" @click="removeLine(i)">✕</button></td>
               </tr>
             </tbody>

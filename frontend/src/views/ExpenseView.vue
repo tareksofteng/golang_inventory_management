@@ -87,7 +87,7 @@ onMounted(async () => {
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="label">Amount</label>
-              <input v-model.number="form.amount" type="number" min="0" class="input" />
+              <input v-model.number="form.amount" type="number" step="any" min="0" class="input" />
             </div>
             <div>
               <label class="label">Date</label>

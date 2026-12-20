@@ -228,7 +228,7 @@ onMounted(async () => {
                   </div>
                 </td>
                 <td class="px-3 py-2"><input v-model.number="it.quantity" type="number" min="1" class="input !py-1.5" /></td>
-                <td class="px-3 py-2"><input v-model.number="it.unit_cost" type="number" min="0" class="input !py-1.5" /></td>
+                <td class="px-3 py-2"><input v-model.number="it.unit_cost" type="number" step="any" min="0" class="input !py-1.5" /></td>
                 <td class="px-3 py-2 text-right font-medium">{{ money(it.quantity * it.unit_cost) }}</td>
                 <td class="px-3 py-2"><button type="button" class="btn-danger !px-2 !py-1 text-xs" @click="removeRow(i)">✕</button></td>
               </tr>
@@ -250,11 +250,11 @@ onMounted(async () => {
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">Discount</span>
-              <input v-model.number="form.discount" type="number" min="0" class="input !w-28 !py-1 text-right" />
+              <input v-model.number="form.discount" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">VAT / Tax (%)</span>
-              <input v-model.number="form.tax_percent" type="number" min="0" class="input !w-28 !py-1 text-right" />
+              <input v-model.number="form.tax_percent" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
             </div>
             <div class="flex items-center justify-between text-slate-500">
               <span>Tax Amount</span>
@@ -266,7 +266,7 @@ onMounted(async () => {
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">Paid</span>
-              <input v-model.number="form.paid_amount" type="number" min="0" class="input !w-28 !py-1 text-right" />
+              <input v-model.number="form.paid_amount" type="number" step="any" min="0" class="input !w-28 !py-1 text-right" />
             </div>
             <div class="flex items-center justify-between font-semibold">
               <span class="text-slate-500">Due</span>
