@@ -90,7 +90,7 @@ const tipLeft = computed(() => {
 </script>
 
 <template>
-  <div ref="wrap" class="viz relative">
+  <div ref="wrap" class="viz relative min-w-0 max-w-full overflow-hidden">
     <svg :width="width" :height="H" class="block select-none" role="img" aria-label="Sales for the last 7 days">
       <!-- Gridlines + y ticks: solid hairlines, one step off the surface.
            With no data there are no meaningful values, so only the baseline shows. -->

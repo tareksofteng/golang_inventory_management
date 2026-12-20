@@ -1,10 +1,9 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
-import { RouterView, RouterLink, useRouter, useRoute } from 'vue-router'
+import { RouterView, RouterLink, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 
 const auth = useAuthStore()
-const router = useRouter()
 const route = useRoute()
 
 const sidebarOpen = ref(false)
@@ -262,8 +261,9 @@ onBeforeUnmount(() => {
     <!-- Backdrop (mobile) -->
     <div v-if="sidebarOpen" class="fixed inset-0 z-20 bg-black/40 backdrop-blur-sm lg:hidden" @click="sidebarOpen = false" />
 
-    <!-- Main -->
-    <div class="flex min-h-screen flex-1 flex-col">
+    <!-- Main (min-w-0 lets this flex column shrink below its content width,
+         preventing a wide child — e.g. the chart — from forcing page overflow) -->
+    <div class="flex min-h-screen min-w-0 flex-1 flex-col">
       <header class="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-slate-200 bg-white/70 px-4 backdrop-blur-md dark:border-slate-800 dark:bg-slate-800/70 lg:px-8">
         <div class="flex items-center gap-3">
           <button class="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 lg:hidden" @click="sidebarOpen = true">
@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <main class="flex-1 p-4 lg:p-8">
+      <main class="min-w-0 flex-1 p-4 lg:p-8">
         <RouterView />
       </main>
     </div>
